@@ -165,6 +165,11 @@ equals the 1-round decode the page states. Every run prints the artifact
 SHA-256 it measured, so a different artifact can never be mistaken for the
 pinned one.
 
+[LEADERBOARD.md](LEADERBOARD.md) carries the on-device grammar-correction
+leaderboard built on this lane: the measured rows above, the published
+reference rows (attributed, not on-device), the boundary of the claim, and
+how to submit a row.
+
 ## License
 
 MIT. The GitHub Typo Corpus has its own terms — fetch it separately
