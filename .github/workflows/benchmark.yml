@@ -24,6 +24,8 @@ jobs:
         run: |
           gem install --no-document kotoshu
           kotoshu setup en --want spelling,frequency
+      - name: Python dependencies
+        run: python3 -m pip install --break-system-packages numpy pyyaml
       - name: Fetch frozen splits
         run: |
           mkdir -p /tmp/models-fasttext-onnx/eval/realword /tmp/models-fasttext-onnx/eval/reports
