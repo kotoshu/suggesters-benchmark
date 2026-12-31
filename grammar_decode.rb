@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# Decode a sentence-per-line file with a kotoshu grammar model.
+#
+#   gem install kotoshu onnxruntime
+#   ROUNDS=4 MIN_CONFIDENCE=0.0 ruby grammar_decode.rb MODEL_DIR IN.txt OUT.txt
+#
+# MODEL_DIR holds the files fetched from a kotoshu/grammar-<lang> model
+# repository (gec-tagger.int8.onnx, labels.json, tokenizer files,
+# serving.json). IN.txt is one whitespace-tokenized sentence per line;
+# OUT.txt receives the corrected sentences in the same order.
+#
+# This mirrors the gem's serving path: Kotoshu::Grammar::Tagger.from_dir
+# and GectorDecoder (iterative GECToR-style decoding). MIN_CONFIDENCE is
+# the label confidence floor; when it is unset the artifact's serving.json
+# min_confidence applies. ROUNDS defaults to 4.
+
+model_dir, input, output = ARGV
+abort "usage: grammar_decode.rb MODEL_DIR IN.txt OUT.txt" unless model_dir && input && output
+
+require "kotoshu"
+
+rounds = (ENV["ROUNDS"] || "4").to_i
+min_confidence = ENV["MIN_CONFIDENCE"]&.to_f
+
+tagger = Kotoshu::Grammar::Tagger.from_dir(model_dir)
+decoder = Kotoshu::Grammar::GectorDecoder.new(
+  tagger: tagger, rounds: rounds, min_confidence: min_confidence
+)
+
+File.open(output, "w") do |out|
+  File.foreach(input) do |line|
+    out.puts decoder.correct(line.chomp.split)[:corrected].join(" ")
+  end
+end
+
+warn "decoded #{File.readlines(input).length} sentences -> #{output}"

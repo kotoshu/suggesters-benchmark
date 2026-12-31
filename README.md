@@ -5,6 +5,11 @@ human typo and its human correction, which engine puts the correction in
 the top-k? Every claim kotoshu makes about beating Hunspell / SymSpell /
 LanguageTool comes from this pipeline — and anyone can re-run it.
 
+It also carries the **grammar correction lane**: decode a pinned input
+slice with a published kotoshu grammar model through the gem's serving
+path and score it with the protocol's scorer (official M² for English,
+the strict span scorer elsewhere).
+
 ## What it measures
 
 Top-1 / top-3 / top-5 exact-match (case-insensitive) of the human
@@ -95,10 +100,77 @@ kotoshu leads en/de/pt/ru; Hunspell's morphology leads es/fr — the
 context-bound frontier, quantified per language in
 kotoshu/models-fasttext-onnx TODO.compare/8.
 
+## Grammar correction lane
+
+`grammar_bench.py` decodes a pinned input slice with a published grammar
+model from `https://huggingface.co/kotoshu/grammar-<lang>`, through the
+gem's serving path (`grammar_decode.rb`: `Kotoshu::Grammar::Tagger.from_dir`
++ `GectorDecoder`), and scores the output. Protocol per language is
+declared under `grammar:` in `lanes.yaml`.
+
+Requirements: Ruby, `gem install kotoshu onnxruntime` (kotoshu 1.0.24 or
+newer), Python 3 with `numpy` for the official M² scorer.
+
+```bash
+# German — strict span scorer over the 1,500 held-out corruption pairs
+# committed in data/grammar/de.heldout.tsv (gate: 4 rounds, MIN_CONFIDENCE 0.0)
+python3 grammar_bench.py --lang de --rounds 4 --min-confidence 0.0
+
+# English — official CoNLL-14 test data and the official M2 scorer
+# (supplied by you; not redistributed here)
+python3 grammar_bench.py --lang en --conll14-dir /path/to/conll14 \
+    --m2scorer /path/to/m2scorer/scripts/m2scorer.py \
+    --rounds 4 --min-confidence 0.0
+
+# calibrated serving row: leave MIN_CONFIDENCE unset so the artifact's
+# serving.json min_confidence applies
+python3 grammar_bench.py --lang en --conll14-dir /path/to/conll14 \
+    --m2scorer /path/to/m2scorer/scripts/m2scorer.py --rounds 4 --min-confidence serving
+```
+
+`--conll14-dir` carries `conll14_sources.txt` (1,312 sentences) and
+`official-2014.combined.m2`, the official CoNLL-2014 shared-task test
+data; `m2scorer.py` is the official scorer from
+[nusnlp/m2scorer](https://github.com/nusnlp/m2scorer) (`--max_unchanged_words 2`).
+`data/grammar/de.heldout.tsv` is the held-out German slice: 1,500
+sentence pairs (`corrupted<TAB>clean`), one edit per sentence, from the
+project's German corruption pack over German Wikipedia text
+(CC BY-SA 4.0; the corruption labels are the project's own).
+
+### Results (2026-12-31)
+
+Decoded from the shipped artifacts on an x86-64 CPU runner (HF Jobs
+`cpu-performance`, `ruby:3.4`, kotoshu 1.0.24 x86_64-linux platform gem,
+onnxruntime 0.11.9). Frozen numbers in `results/grammar.json`;
+`decode_seconds` and `peak_rss_mb` include model load.
+
+**English — official CoNLL-14, official M² scorer, 1,312 sentences, 4 rounds**
+
+| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+|---|---|---|---|---|---|---|---|
+| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 | 3255.9 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 | 0.4093 | **0.6172** | 157.6 | 3296.1 MB | `45c1b050…149c701` |
+
+**German — strict span scorer, `data/grammar/de.heldout.tsv`, 1,500 pairs, 4 rounds**
+
+| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+|---|---|---|---|---|---|---|---|
+| `kotoshu/grammar-de` (gate = serving, 281,995,931 bytes) | 0.0 | 0.9686 | 0.4748 | **0.8018** | 61.8 | 1150.9 MB | `8427c45f…04699b` |
+
+The same numbers are stated on the grammar models page
+(`kotoshu.github.io/grammars`). `kotoshu/grammar-de` ships
+`min_confidence: 0.0` in `serving.json`, so its gate and serving rows
+coincide; the slice carries one edit per sentence, so the 4-round decode
+equals the 1-round decode the page states. Every run prints the artifact
+SHA-256 it measured, so a different artifact can never be mistaken for the
+pinned one.
+
 ## License
 
 MIT. The GitHub Typo Corpus has its own terms — fetch it separately
-and do not redistribute splits.
+and do not redistribute splits. `data/grammar/de.heldout.tsv` is derived
+from German Wikipedia text and carries CC BY-SA 4.0; the official
+CoNLL-2014 test data and the M2 scorer are not redistributed here.
 
 ## Reproducing the frozen splits
 

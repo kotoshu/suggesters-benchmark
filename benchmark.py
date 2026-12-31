@@ -69,10 +69,13 @@ def run_symspell(words, lang):
 
 def run_kotoshu(words, lang="en"):
     env = dict(os.environ, BENCH_LANG=lang)
+    helper = str(Path(__file__).resolve().parent / "bench_kotoshu.rb")
     proc = subprocess.run(
-        ["ruby", "/tmp/bench_kotoshu.rb"],
+        ["ruby", helper],
         input="\n".join(words) + "\n", capture_output=True, text=True,
-        cwd=str(Path.home() / "src/kotoshu/kotoshu"), env=env, timeout=3600)
+        env=env, timeout=int(os.environ.get("KOTOSHU_BENCH_TIMEOUT", "3600")))
+    if proc.returncode != 0:
+        raise RuntimeError(f"bench_kotoshu.rb failed ({proc.returncode}):\n{proc.stderr[-2000:]}")
     mapping = {}
     for line in proc.stdout.splitlines():
         try:

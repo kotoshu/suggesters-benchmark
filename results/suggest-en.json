@@ -1,0 +1,21 @@
+{
+ "spec": "kotoshu.suggest-benchmark/v1",
+ "language": "en",
+ "note": "Frozen kotoshu row for CI drift detection (#424). The full report (all engines) is eval/reports/suggest-benchmark-en.json in kotoshu/models-fasttext-onnx; the README table carries the same numbers. Corpus: GitHub Typo Corpus v1.0.0 frozen splits (not redistributed).",
+ "engines": {
+  "kotoshu": {
+   "nonword": {
+    "top1": 0.864,
+    "top3": 0.9435,
+    "top5": 0.9565,
+    "n": 2000
+   },
+   "realword": {
+    "top1": 0.094,
+    "top3": 0.1165,
+    "top5": 0.122,
+    "n": 2000
+   }
+  }
+ }
+}
