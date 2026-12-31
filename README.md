@@ -67,6 +67,15 @@ dictionary accepts, and the realword class consists only of valid
 words. Hunspell forced to suggest for accepted words scores 15.3% /
 41.5% / 50.7% realword top-1 / 3 / 5 on the same pairs.
 
+**Re-run 2026-12-31, kotoshu lane, kotoshu 1.0.24** (HF Jobs
+`cpu-performance`, x86-64, `ruby:3.4`, the same frozen splits, through the
+`bench_kotoshu.rb` helper carried in this repo): nonword top-1 / top-3 /
+top-5 **88.2 / 95.0 / 95.8%**, realword top-1 / top-3 / top-5
+**9.45 / 11.2 / 11.85%** (2,000 + 2,000 pairs). These are the numbers
+frozen in `results/suggest-en.json` for the CI drift check
+(`.github/workflows/benchmark.yml`); the 2026-09-21 row above was measured
+on an earlier 1.0.x release on macOS arm64.
+
 **German (79 nonword / 72 realword pairs — thin, labelled)**
 
 | engine | nonword top-1 | top-3 | top-5 | realword top-1 |
