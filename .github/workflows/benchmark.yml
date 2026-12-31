@@ -1,0 +1,63 @@
+name: benchmark
+
+# Re-runs the public benchmark against the published kotoshu gem and
+# fails when the frozen numbers drift (#424): the English suggestion
+# benchmark (kotoshu lane) and one grammar row from the shipped artifact.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 1 * *"
+  push:
+    tags: ["v*"]
+
+jobs:
+  suggest-en:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Install kotoshu
+        run: |
+          gem install --no-document kotoshu
+          kotoshu setup en --want spelling,frequency
+      - name: Fetch frozen splits
+        run: |
+          mkdir -p /tmp/models-fasttext-onnx/eval/realword /tmp/models-fasttext-onnx/eval/reports
+          base=https://raw.githubusercontent.com/kotoshu/models-fasttext-onnx/main/eval/realword
+          for kind in nonword realword; do
+            curl -fsSL -o /tmp/models-fasttext-onnx/eval/realword/en.suggest-$kind.json \
+              $base/en.suggest-$kind.json
+          done
+      - name: Run the English suggestion benchmark (kotoshu lane)
+        env:
+          BENCH_DATA_DIR: /tmp/models-fasttext-onnx
+        run: python3 benchmark.py --lanes lanes.yaml --lang en --max 2000 --only kotoshu
+      - name: Compare with the frozen numbers
+        run: |
+          python3 check_results.py /tmp/models-fasttext-onnx/eval/reports/suggest-benchmark-en.json \
+            --frozen results/suggest-en.json --tolerance 0.01
+
+  grammar-de:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Install kotoshu
+        run: gem install --no-document kotoshu onnxruntime
+      - name: Run the German grammar row (gate)
+        run: |
+          python3 grammar_bench.py --lang de --rounds 4 --min-confidence 0.0 \
+            --compare results/grammar.json --compare-row de_gate --tolerance 0.005 \
+            --json grammar-de.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grammar-de-result
+          path: grammar-de.json

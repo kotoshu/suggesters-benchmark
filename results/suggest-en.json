@@ -1,0 +1,23 @@
+{
+ "spec": "kotoshu.suggest-benchmark/v1",
+ "language": "en",
+ "measured": "2026-12-31",
+ "environment": "HF Jobs cpu-performance (x86-64), ruby:3.4, kotoshu 1.0.24 (x86_64-linux platform gem); frozen splits from kotoshu/models-fasttext-onnx main",
+ "note": "Frozen kotoshu row for CI drift detection (#424), re-measured with the bench_kotoshu.rb helper carried in this repository. The 2026-09-21 row in the README (86.4/94.4/95.7 nonword, 9.4 realword top-1) was measured on an earlier 1.0.x release on macOS arm64; the full report for that run (all engines) is eval/reports/suggest-benchmark-en.json in kotoshu/models-fasttext-onnx. Corpus: GitHub Typo Corpus v1.0.0 frozen splits (not redistributed).",
+ "engines": {
+  "kotoshu": {
+   "nonword": {
+    "top1": 0.882,
+    "top3": 0.95,
+    "top5": 0.958,
+    "n": 2000
+   },
+   "realword": {
+    "top1": 0.0945,
+    "top3": 0.112,
+    "top5": 0.1185,
+    "n": 2000
+   }
+  }
+ }
+}

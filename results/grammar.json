@@ -1,0 +1,80 @@
+{
+ "spec": "kotoshu.grammar-benchmark/v1",
+ "measured": "2026-12-31",
+ "environment": "HF Jobs cpu-performance (x86-64), ruby:3.4 image, kotoshu 1.0.24 (x86_64-linux platform gem), onnxruntime 0.11.9",
+ "notes": [
+  "Rows are decoded from the published artifact through the gem's serving path (grammar_decode.rb: Kotoshu::Grammar::Tagger.from_dir + GectorDecoder, whitespace-tokenized sentences).",
+  "gate rows decode at MIN_CONFIDENCE 0.0 and 4 rounds; serving rows leave MIN_CONFIDENCE unset so the artifact's serving.json min_confidence applies.",
+  "de_serving is identical to de_gate because kotoshu/grammar-de serving.json ships min_confidence 0.0; the de slice carries one edit per sentence, so the 4-round decode equals the 1-round decode stated on the grammar models page.",
+  "en slices: official CoNLL-14 test set (conll14_sources.txt, 1,312 sentences) and official-2014.combined.m2, scored with the official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2). Neither file is redistributed here.",
+  "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
+  "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process."
+ ],
+ "rows": {
+  "en_gate": {
+   "lang": "en",
+   "model_repo": "kotoshu/grammar-en",
+   "artifact_sha256": "45c1b0508a6ed6c56216788583b5dd548c2349bdcab172293bb0403ca149c701",
+   "artifact_bytes": 844761900,
+   "slice": "conll14_sources.txt",
+   "sentences": 1312,
+   "rounds": 4,
+   "min_confidence": 0.0,
+   "precision": 0.663,
+   "recall": 0.457,
+   "f0.5": 0.6082,
+   "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
+   "decode_seconds": 222.0,
+   "ms_per_sentence": 169.2,
+   "peak_rss_mb": 3255.9
+  },
+  "en_serving": {
+   "lang": "en",
+   "model_repo": "kotoshu/grammar-en",
+   "artifact_sha256": "45c1b0508a6ed6c56216788583b5dd548c2349bdcab172293bb0403ca149c701",
+   "artifact_bytes": 844761900,
+   "slice": "conll14_sources.txt",
+   "sentences": 1312,
+   "rounds": 4,
+   "min_confidence": 0.8,
+   "precision": 0.7069,
+   "recall": 0.4093,
+   "f0.5": 0.6172,
+   "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
+   "decode_seconds": 206.7,
+   "ms_per_sentence": 157.6,
+   "peak_rss_mb": 3296.1
+  },
+  "de_gate": {
+   "lang": "de",
+   "model_repo": "kotoshu/grammar-de",
+   "artifact_sha256": "8427c45f84d34505e7e69b6f127fb473fe553b474d69c86c643c3fdac004699b",
+   "artifact_bytes": 281995931,
+   "slice": "data/grammar/de.heldout.tsv",
+   "sentences": 1500,
+   "rounds": 4,
+   "min_confidence": 0.0,
+   "precision": 0.9686,
+   "recall": 0.4748,
+   "f0.5": 0.8018,
+   "scorer": "strict span scorer (gold_score.py)",
+   "decode_seconds": 92.6,
+   "ms_per_sentence": 61.8,
+   "peak_rss_mb": 1150.9
+  },
+  "de_serving": {
+   "lang": "de",
+   "model_repo": "kotoshu/grammar-de",
+   "artifact_sha256": "8427c45f84d34505e7e69b6f127fb473fe553b474d69c86c643c3fdac004699b",
+   "artifact_bytes": 281995931,
+   "slice": "data/grammar/de.heldout.tsv",
+   "sentences": 1500,
+   "rounds": 4,
+   "min_confidence": 0.0,
+   "precision": 0.9686,
+   "recall": 0.4748,
+   "f0.5": 0.8018,
+   "scorer": "strict span scorer (gold_score.py)"
+  }
+ }
+}
