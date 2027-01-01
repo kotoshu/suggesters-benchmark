@@ -179,6 +179,13 @@ leaderboard built on this lane: the measured rows above, the published
 reference rows (attributed, not on-device), the boundary of the claim, and
 how to submit a row.
 
+[paper/kotoshu-2027-technical-report.md](paper/kotoshu-2027-technical-report.md)
+is the system and methodology technical report: the serving-path
+measurement law, the English ladder and the published comparison, the
+multilingual calibration sweep, the negative results (real-word ladder,
+FCE candidate, quantization), provenance, and the boundary of the
+on-device claim.
+
 ## License
 
 MIT. The GitHub Typo Corpus has its own terms — fetch it separately
