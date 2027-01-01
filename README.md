@@ -174,6 +174,38 @@ equals the 1-round decode the page states. Every run prints the artifact
 SHA-256 it measured, so a different artifact can never be mistaken for the
 pinned one.
 
+### Confidence intervals and paired comparisons (#518)
+
+`bootstrap_ci.py` puts an interval on a grammar row and on the difference
+between two systems measured on the same sentences. It resamples sentences
+with replacement (`--replicates`, default 10000; `--seed`, default
+20260102; pure standard library, deterministic), recomputes precision,
+recall and F0.5 from the per-sentence `(tp, fp, fn)` counts on each
+replicate, and reports the percentile interval for each metric and for the
+paired difference (system A - system B), which uses the same resampled
+sentence indices for both systems. The two-sided p-value is the bootstrap
+sign count with resolution `1 / replicates`.
+
+```bash
+# keep one system's per-sentence counts while scoring (strict span path)
+python3 gold_score.py data/grammar/de.heldout.tsv decoded-a.txt --counts counts-a.json
+
+# 95% interval for one system, and the paired difference a - b
+python3 bootstrap_ci.py --gold data/grammar/de.heldout.tsv \
+    --system-a decoded-a.txt --system-b decoded-b.txt \
+    --label-a current --label-b candidate --out ci.json
+
+# or from saved counts files
+python3 bootstrap_ci.py --counts-a counts-a.json --counts-b counts-b.json
+```
+
+The point estimates reproduce `gold_score.py` to the digit (a test pins
+it). The official M² scorer prints corpus-level counts only, so the
+per-sentence path is the strict span scorer; `gold_score.py --counts`
+writes the counts `bootstrap_ci.py` reads. `python3 -m unittest discover
+-s tests` runs the scorer and bootstrap tests (the `tests` workflow runs
+the same command on every push and pull request).
+
 [LEADERBOARD.md](LEADERBOARD.md) carries the on-device grammar-correction
 leaderboard built on this lane: the measured rows above, the published
 reference rows (attributed, not on-device), the boundary of the claim, and
