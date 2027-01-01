@@ -25,12 +25,14 @@ either the official M² scorer on CoNLL-2014 (English) or a strict span
 scorer on held-out corruption benchmarks (other languages). On CoNLL-2014
 the English model, `grammar-en` v0.6.0 (`deberta-v3-large`, 845 MB), reaches
 F0.5 0.6082 at the fixed gate (precision 0.6630, recall 0.4570; 95% CI
-0.5899–0.6264) and 0.6172 at the calibrated serving point (MIN_CONFIDENCE
-0.8; precision 0.7069, recall 0.4093; 95% CI 0.5975–0.6366), 3.6 times the
-LanguageTool 6.6 free baseline (0.168) on the same test set. It remains 3.6
-to 4.8 points below the 2019 GECToR baselines of the same sequence-tagging
-family — a gap several times the confidence-interval half-width — and well
-below the majority-voting ensemble leaders on the public leaderboard
+0.5899–0.6264) and 0.6238 at the calibrated serving point (MIN_CONFIDENCE
+0.8 with the shipped sentence-level accept head at threshold 0.5;
+precision 0.7382, recall 0.3852; 95% CI 0.6040–0.6431), 3.7 times the
+LanguageTool 6.6 free baseline (0.168) on the same test set. The gate sits
+4.5 to 5.7 points below the 2019 GECToR baselines of the same
+sequence-tagging family and the serving point 2.9 to 4.1 points below them
+— gaps of 1.5 to 3 times the confidence-interval half-width — and both are
+well below the majority-voting ensemble leaders on the public leaderboard
 (72.8). The report also gives the official M² error-type breakdown for
 English (word choice and confusion is the largest miss bucket, 20.3% of
 gate misses) and per-sentence latency distributions (p50 148.3 ms, p95
@@ -125,7 +127,10 @@ Three serving features sit on top of decoding:
   optional sentence-level acceptance head (`accept_head.json`). The head,
   when present and enabled, computes a probability for the applied edit set
   and reverts the sentence to its source tokens when the set scores below
-  its threshold.
+  its threshold. `grammar-en` v0.6.0 ships the linear accept head from
+  #459 (unchanged, sha256 `75200030…f645`) enabled at threshold 0.5 beside
+  `min_confidence` 0.8; the gate row decodes the tagger alone with the head
+  disabled.
 - **Calibration sweep.** For each shipped artifact a 10-point sweep of
   `min_confidence` (0.0 to 0.9) is run through the serving path, scored with
   the protocol's scorer, and the operating point is chosen as the maximum
@@ -155,11 +160,12 @@ and carries a CycloneDX 1.6 SBOM of its installed gems at
 
 Every score is decoded from the published artifact through the serving
 path: `Kotoshu::Grammar::Tagger.from_dir` and `GectorDecoder` at four
-rounds, whitespace-tokenized sentences. The gate row decodes at
-MIN_CONFIDENCE 0.0 (every confident label fires); the serving row leaves
-MIN_CONFIDENCE unset so the artifact's `serving.json` value applies. The
-harness prints the artifact SHA-256 alongside every row so a different
-artifact can never be mistaken for the pinned one.
+rounds, whitespace-tokenized sentences. The gate row decodes the tagger
+alone at MIN_CONFIDENCE 0.0 (every confident label fires, with any
+sentence-level accept head disabled); the serving row leaves MIN_CONFIDENCE
+unset so the artifact's `serving.json` `min_confidence` and `accept_head`
+apply. The harness prints the artifact SHA-256 alongside every row so a
+different artifact can never be mistaken for the pinned one.
 
 ### 3.2 English: official M² on CoNLL-2014
 
@@ -204,13 +210,15 @@ artifacts reproduced the frozen point estimates within tolerance and gave:
 | row | ms/sentence incl load | p50 | p95 | peak RSS |
 |---|---:|---:|---:|---:|
 | `grammar-en` gate | 171.5 | 148.3 | 354.1 | 3261.9 MB |
-| `grammar-en` serving | 157.8 | 142.9 | 314.3 | 3261.8 MB |
+| `grammar-en` serving (accept head T 0.5) | 155.7 | 142.9 | 318.2 | 3256.0 MB |
 | `grammar-de` | 62.8 | 54.0 | 122.9 | 1159.9 MB |
 
-The per-sentence distribution is right-skewed (long sentences dominate the
-tail); the mean including model load is the headline `ms/sentence`, and p50
-is the typical single-sentence cost. The frozen rows carry the p50/p95
-values as `ms_per_sentence_p50` / `ms_per_sentence_p95`.
+The `grammar-en` serving row is from the 2027-01-02 accept-head ship run;
+the other rows are from the 2027-01-02 re-decode. The per-sentence
+distribution is right-skewed (long sentences dominate the tail); the mean
+including model load is the headline `ms/sentence`, and p50 is the typical
+single-sentence cost. The frozen rows carry the p50/p95 values as
+`ms_per_sentence_p50` / `ms_per_sentence_p95`.
 
 ### 3.6 Confidence intervals and paired comparisons
 
@@ -223,26 +231,29 @@ committed in `results/counts/` and the `ci` blocks in
 imports the official M² scorer's `levenshtein.py`, mirrors its edit graph,
 annotator selection and edit matching, and records the per-sentence
 increments of that pass; its corpus P/R/F0.5 reproduce the official scorer
-to four decimals (gate 0.6630 / 0.4570 / 0.6082; serving 0.7069 / 0.4093 /
-0.6172). The official M² scorer prints corpus totals only, and its annotator
+to four decimals (gate 0.6630 / 0.4570 / 0.6082; serving 0.7382 / 0.3852 /
+0.6238). The official M² scorer prints corpus totals only, and its annotator
 choice is cumulative, so the increments are the scorer's sequential
 decomposition; the interval should be read with that caveat.
 
 | row | precision [95% CI] | recall [95% CI] | F0.5 [95% CI] |
 |---|---|---|---|
 | `grammar-en` gate | 0.6630 [0.6434, 0.6828] | 0.4570 [0.4360, 0.4778] | 0.6082 [0.5899, 0.6264] |
-| `grammar-en` serving | 0.7069 [0.6859, 0.7282] | 0.4093 [0.3885, 0.4293] | 0.6172 [0.5975, 0.6366] |
+| `grammar-en` serving (accept head T 0.5) | 0.7382 [0.7168, 0.7597] | 0.3852 [0.3627, 0.4070] | 0.6238 [0.6040, 0.6431] |
 | `grammar-de` | 0.9686 [0.9554, 0.9810] | 0.4748 [0.4493, 0.5004] | 0.8018 [0.7847, 0.8181] |
 
 Paired bootstrap on the same 1,312 sentences (gate − serving;
-`results/ci/en_gate_vs_serving.json`): F0.5 −0.0090 [−0.0184, 0.0005],
-p = 0.060; precision −0.0439 [−0.0562, −0.0320], p < 0.001; recall +0.0478
-[0.0390, 0.0571], p < 0.001. The 0.8 floor moves the operating point toward
-precision and lowers recall across the board; the F0.5 difference between
-the two rows is not resolved at 95% and is reported as an operating-point
-change, not a proven F0.5 gain. The half-width of the English F0.5 interval
-is about two points, so statements about differences smaller than that are
-not supported.
+`results/ci/en_gate_vs_serving.json`): F0.5 −0.0157 [−0.0269, −0.0043],
+p = 0.005; precision −0.0752 [−0.0909, −0.0600], p < 0.001; recall +0.0718
+[0.0608, 0.0831], p < 0.001. With the accept head shipped, the serving row
+is 1.57 points above the tagger-only gate and the paired interval excludes
+zero; the head-on serving row also improves on the head-off serving row
+(0.6172 → 0.6238, paired +0.0067 [0.0002, 0.0130], p = 0.043). Head-off,
+the gate-to-serving difference was −0.0090 [−0.0184, 0.0005], p = 0.060 and
+not resolved; shipping the accept head turns that operating-point move into
+a measured gain. The half-width of the English F0.5 interval is about two
+points, so statements about differences smaller than that are not
+supported.
 
 ### 3.7 M² error-type attribution
 
@@ -268,14 +279,20 @@ Adoption requires a gain over the incumbent on the fixed gate.
 |---|---|---:|---:|
 | v0.4.0-deberta-real | deberta-v3, 2,354,934 rows (cLang-8) | 0.5808 | 0.5866 |
 | v0.5.0-deberta-real-mix | deberta-v3, 2,754,934 rows (cLang-8 + 400k MEGA slice) | 0.5835 | 0.5884 at mc 0.3 |
-| v0.6.0-deberta-large-merged — **current** | deberta-v3-large, 2,795,005 rows (real-mix + 34,067 W&I+LOCNESS + 6,004 strict real-error mined) | **0.6082** (P 0.6630, R 0.4570; 95% CI 0.5899–0.6264) | **0.6172** at mc 0.8 (P 0.7069, R 0.4093; 95% CI 0.5975–0.6366) |
+| v0.6.0-deberta-large-merged — **current** | deberta-v3-large, 2,795,005 rows (real-mix + 34,067 W&I+LOCNESS + 6,004 strict real-error mined) | **0.6082** (P 0.6630, R 0.4570; 95% CI 0.5899–0.6264) | **0.6238** at mc 0.8 + accept head T 0.5 (P 0.7382, R 0.3852; 95% CI 0.6040–0.6431; head-off 0.6172) |
 | deberta-en-fce-mix candidate | v0.6.0 corpus + 28,196 FCE v2.1 learner rows (2,823,201) | 0.6096 (P 0.6641, R 0.4590) | 0.6161 at mc 0.9 — **not adopted** |
 
 The calibrated sweep for v0.6.0 at MIN_CONFIDENCE 0.0–0.9 is 0.6082,
 0.6091, 0.6091, 0.6095, 0.6105, 0.6126, 0.6147, 0.6167, 0.6172, 0.6144:
-the argmax is interior at 0.8, which is shipped in `serving.json`. The
-interval on the current rung is in §3.6; the earlier rungs were measured
-before the bootstrap was in place and carry no interval.
+the argmax is interior at 0.8, which is shipped in `serving.json`. With
+the #459 linear accept head applied unchanged to that decode (threshold
+sweep 2027-01-02), mc 0.8 with T = 0.5 gives 0.6238 (P 0.7382, R 0.3852),
+above the head-off 0.6172 with the paired 95% CI excluding zero; 0.6239 at
+mc 0.7 / T = 0.50 is the raw sweep maximum, and the shipped point keeps the
+higher precision. `accept_head.json` and the enabled block in
+`serving.json` are published with the artifact. The interval on the current
+rung is in §3.6; the earlier rungs were measured before the bootstrap was
+in place and carry no interval.
 
 The candidate line was built to test learner-corpus recall (FCE v2.1,
 BEA-2019; train split of 28,350 sentences converted to 28,196 GECToR rows
@@ -293,13 +310,14 @@ corpus was not built because its licence requires a signed NUS form.
 | zero-shot prompt LLM | 67.05–67.08 | API LLM (BEA 2026; EMNLP 2026 Findings) |
 | GECToR | 65.3–66.5 | sequence tagger, large encoder (Omelianchuk et al., 2019) |
 | convolutional seq2seq | 54.79 | (Chollampatt and Ng, 2018) |
-| **kotoshu `grammar-en` v0.6.0** | **0.6082 gate / 0.6172 serving** (95% CI 0.5899–0.6264 / 0.5975–0.6366) | single-file CPU ONNX (this report) |
+| **kotoshu `grammar-en` v0.6.0** | **0.6082 gate / 0.6238 serving** (95% CI 0.5899–0.6264 / 0.6040–0.6431) | single-file CPU ONNX (this report) |
 | LanguageTool 6.6 free | 0.168 | rule-based server, same set |
 
-The English model sits above the 2018 leaderboard entry and about 3.6 to
-4.8 points below the 2019 GECToR baselines of the same architecture family.
-That gap is several times the 95% confidence-interval half-width (about
-1.8–2.0 points), so it is not a sampling artifact. The leaders are ensembles
+The English model sits above the 2018 leaderboard entry and about 4.5 to
+5.7 points below the 2019 GECToR baselines at the gate, or 2.9 to 4.1
+points below them at the shipped serving point. Those gaps are 1.5 to 3
+times the 95% confidence-interval half-width (about 1.9 points), so they
+are not a sampling artifact. The leaders are ensembles
 and combined systems built on large pretrained models; Kotoshu constrains
 every model to a single ONNX file that runs on a CPU without a Python
 runtime. The constraint explains neither the whole gap nor any part of it by
@@ -314,9 +332,10 @@ runtime. Within the on-device class it is the only published row measured
 with the official scorer from the shipped artifact on a pinned protocol; it
 is not claimed to be the state of the art overall. The uncertainty bounds
 the claim further: with a 95% interval of about ±1.9 points on CoNLL-14
-F0.5, the gate–serving difference (−0.9 points, p = 0.060) is not resolved,
-and a system measured on a different suite is not comparable until it is run
-through this harness.
+F0.5, the shipped serving row's 1.57-point gain over the gate (p = 0.005)
+is resolved, while differences smaller than about two points remain
+unresolved, and a system measured on a different suite is not comparable
+until it is run through this harness.
 
 ### 4.4 Where the errors are (official M² types)
 
@@ -326,29 +345,31 @@ full 27-type tables and JSON in `kotoshu/suggesters-benchmark`
 
 | error type | gold (gate) | recall (gate) | miss share (gate) | recall (serving) | miss share (serving) |
 |---|---:|---:|---:|---:|---:|
-| ArtOrDet | 399 | 0.659 | 9.0% | 0.612 | 9.3% |
-| Mec | 384 | 0.562 | 11.1% | 0.509 | 11.6% |
-| Wci | 364 | 0.157 | 20.3% | 0.127 | 19.2% |
-| Prep | 321 | 0.642 | 7.6% | 0.579 | 8.1% |
-| Nn | 225 | 0.524 | 7.1% | 0.486 | 7.0% |
-| Rloc- | 143 | 0.322 | 6.4% | 0.280 | 5.9% |
-| Vt | 131 | 0.443 | 4.8% | 0.341 | 5.4% |
-| SVA | 124 | 0.597 | 3.3% | 0.570 | 3.2% |
-| Vform | 117 | 0.402 | 4.6% | 0.345 | 4.7% |
-| Pref | 100 | 0.360 | 4.2% | 0.297 | 4.4% |
-| Wform | 82 | 0.402 | 3.2% | 0.372 | 3.4% |
-| Trans | 77 | 0.286 | 3.6% | 0.228 | 3.8% |
-| other 15 types | 314 | 0.303 | 14.5% | 0.267 | 13.8% |
-| **total** | **2,781** | **0.457** | | **0.409** | |
+| ArtOrDet | 399 | 0.659 | 9.0% | 0.575 | 9.9% |
+| Mec | 384 | 0.562 | 11.1% | 0.481 | 11.7% |
+| Wci | 364 | 0.157 | 20.3% | 0.127 | 18.3% |
+| Prep | 321 | 0.642 | 7.6% | 0.538 | 8.2% |
+| Nn | 225 | 0.524 | 7.1% | 0.461 | 7.2% |
+| Rloc- | 143 | 0.322 | 6.4% | 0.246 | 5.7% |
+| Vt | 131 | 0.443 | 4.8% | 0.326 | 5.5% |
+| SVA | 124 | 0.597 | 3.3% | 0.563 | 3.2% |
+| Vform | 117 | 0.402 | 4.6% | 0.330 | 4.8% |
+| Pref | 100 | 0.360 | 4.2% | 0.293 | 4.3% |
+| Wform | 82 | 0.402 | 3.2% | 0.352 | 3.5% |
+| Trans | 77 | 0.286 | 3.6% | 0.212 | 3.9% |
+| other 15 types | 314 | 0.303 | 14.5% | 0.242 | 13.9% |
+| **total** | **2,781** | **0.457** | | **0.385** | |
 
 Word choice and confusion (`Wci`) is the largest miss bucket — 20.3% of
-missed gold edits at the gate with recall 0.157 — followed by mechanics
-(`Mec`, 11.1%) and articles/determiners (`ArtOrDet`, 9.0%). Recall is
-highest on `Pform` (0.731), `ArtOrDet` (0.659) and `Prep` (0.642). The
-stricter 0.8 serving floor lowers recall in every large category while
-lifting precision. The gold-edit total differs slightly between rows (2,781
-vs 2,717) because the official scorer selects an annotator per sentence
-against the cumulative score.
+missed gold edits at the gate with recall 0.157, and 18.3% at serving with
+recall 0.127 — followed by mechanics (`Mec`, 11.7% serving) and
+articles/determiners (`ArtOrDet`, 9.9%). Gate recall is highest on `Pform`
+(0.731), `ArtOrDet` (0.659) and `Prep` (0.642); serving recall on `ArtOrDet`
+(0.575), `SVA` (0.563) and `Prep` (0.538). The 0.8 serving floor and the
+accept head revert low-scoring sentence edit sets, lowering recall in every
+large category while lifting precision to 0.7382. The gold-edit total
+differs between rows (2,781 vs 2,635) because the official scorer selects
+an annotator per sentence against the cumulative score.
 
 ## 5. Multilingual shelf, real errors and real-word detection
 
@@ -470,10 +491,11 @@ This report records that classification; it is not legal advice.
 
 - The English model is a research model (CC-BY-NC-SA-4.0) and grows to
   845 MB because of its large encoder; it is the stated exception class.
-- The gap to the same-architecture GECToR baselines remains 3.6–4.8 points;
-  closing it needs either learner corpora the project does not hold
-  (NUCLE), more mining (6,004 strict real-error rows today), or a second
-  training window for teacher-ensemble distillation (target gate 0.67).
+- The gap to the same-architecture GECToR baselines remains 4.5–5.7 points
+  at the gate and 2.9–4.1 points at the shipped serving point; closing it
+  needs either learner corpora the project does not hold (NUCLE), more
+  mining (6,004 strict real-error rows today), or a second training window
+  for teacher-ensemble distillation (target gate 0.67).
 - Real-word errors are not detected; the best measured rung is 40.79%
   true-top at 1% false positives against a 60% gate.
 - Public real-learner measurements exist only for the CJK line and

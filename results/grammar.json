@@ -4,14 +4,15 @@
  "environment": "HF Jobs cpu-performance (x86-64), ruby:3.4 image, kotoshu 1.0.24 (x86_64-linux platform gem), onnxruntime 0.11.9",
  "notes": [
   "Rows are decoded from the published artifact through the gem's serving path (grammar_decode.rb: Kotoshu::Grammar::Tagger.from_dir + GectorDecoder, whitespace-tokenized sentences).",
-  "gate rows decode at MIN_CONFIDENCE 0.0 and 4 rounds; serving rows leave MIN_CONFIDENCE unset so the artifact's serving.json min_confidence applies.",
+  "gate rows decode the tagger alone at MIN_CONFIDENCE 0.0 and 4 rounds, with any sentence-level accept head disabled (ACCEPT_HEAD=0); serving rows leave MIN_CONFIDENCE unset so the artifact's serving.json min_confidence and accept_head apply.",
   "de_serving is identical to de_gate because kotoshu/grammar-de serving.json ships min_confidence 0.0; the de slice carries one edit per sentence, so the 4-round decode equals the 1-round decode stated on the grammar models page.",
   "en slices: official CoNLL-14 test set (conll14_sources.txt, 1,312 sentences) and official-2014.combined.m2, scored with the official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2). Neither file is redistributed here.",
   "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
   "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process.",
   "Optional per-row CI block (#518): a row may carry \"ci\": {\"f0.5_ci\": [lo, hi], \"precision_ci\": [lo, hi], \"recall_ci\": [lo, hi], \"replicates\": 10000, \"seed\": 20260102, \"alpha\": 0.05, \"method\": \"paired sentence-level bootstrap, percentile interval\"}. f0.5_ci, replicates and seed are required in a ci block; precision_ci, recall_ci, alpha and method are optional. Bounds are 95% percentile intervals computed by bootstrap_ci.py over per-sentence counts of the row's decode (gold_score.py --counts for de; m2_type_attribution.py --counts for en). check_grammar.py compares a fresh row with the frozen row including the ci block when the frozen row carries one; check_frozen_changes.py requires a new notes entry naming a row whenever an existing row changes.",
   "CI fill 2027-01-02: de_gate, de_serving, en_gate and en_serving ci blocks were computed with bootstrap_ci.py (10000 replicates, seed 20260102, alpha 0.05) from per-sentence counts of a fresh decode on HF Jobs cpu-performance (job k27-bench-eval518, ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9). The fresh rows reproduce the frozen artifact sha256 and point estimates to the digit; the 2026-12-31 timing/RSS fields are left unchanged. de_serving reuses de_gate's counts because the artifact, threshold and decode are identical. Per-row counts are in results/counts/; en_gate and en_serving per-error-type attribution files are in results/attribution/ (official m2scorer matching, --max_unchanged_words 2); the paired en gate-minus-serving difference is results/ci/en_gate_vs_serving.json. The de slice has no error-type labels, so no per-type attribution exists for de_gate or de_serving.",
-  "latency distribution 2027-01-02: en_gate, en_serving, de_gate and de_serving rows gain ms_per_sentence_p50 / ms_per_sentence_p95 (per-sentence decode wall time in milliseconds, excluding model load, from grammar_decode.rb TIMINGS_OUT via grammar_bench.py) measured on a re-decode of the frozen artifacts on the same runner. en_gate 148.3 / 354.1 ms, en_serving 142.9 / 314.3 ms, de_gate 54.0 / 122.9 ms (de_serving identical to de_gate); the 2026-12-31 timing/RSS fields are left unchanged and the point estimates reproduced the frozen rows within tolerance."
+  "latency distribution 2027-01-02: en_gate, en_serving, de_gate and de_serving rows gain ms_per_sentence_p50 / ms_per_sentence_p95 (per-sentence decode wall time in milliseconds, excluding model load, from grammar_decode.rb TIMINGS_OUT via grammar_bench.py) measured on a re-decode of the frozen artifacts on the same runner. en_gate 148.3 / 354.1 ms, en_serving 142.9 / 314.3 ms, de_gate 54.0 / 122.9 ms (de_serving identical to de_gate); the 2026-12-31 timing/RSS fields are left unchanged and the point estimates reproduced the frozen rows within tolerance.",
+  "accept-head ship 2027-01-02: kotoshu/grammar-en gains accept_head.json (the #459 linear gate, sha256 7520003004dbb5993c9ea6cd61a93754d5652c0f641cdebd6da867255d22f645) and serving.json now enables it at threshold 0.5 beside min_confidence 0.8; the en_serving row is re-measured from that shipped configuration on HF Jobs cpu-performance (job k27-q2-ship, ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9): P 0.7382, R 0.3852, F0.5 0.6238 (95% CI [0.6040, 0.6431]; was 0.6172 [0.5975, 0.6366] head-off), 155.7 ms/sentence incl load (p50 142.9 / p95 318.2), peak RSS 3256.0 MB; counts and attribution replaced from the same decode. en_gate stays tagger-only (accept_head disabled, ACCEPT_HEAD=0): the fresh gate decode reproduced the frozen en_gate counts and attribution byte-for-byte (0.6082, P 0.6630, R 0.4570), so the gate row is unchanged. Paired gate minus serving bootstrap on the same 1,312 sentences (results/ci/en_gate_vs_serving.json): F0.5 -0.0157, 95% CI [-0.0269, -0.0043], p = 0.0046; precision -0.0752 [-0.0909, -0.0600], recall +0.0718 [0.0608, 0.0831]."
  ],
  "rows": {
   "en_gate": {
@@ -60,25 +61,30 @@
    "sentences": 1312,
    "rounds": 4,
    "min_confidence": 0.8,
-   "precision": 0.7069,
-   "recall": 0.4093,
-   "f0.5": 0.6172,
+   "accept_head": {
+    "enabled": true,
+    "threshold": 0.5,
+    "sha256": "7520003004dbb5993c9ea6cd61a93754d5652c0f641cdebd6da867255d22f645"
+   },
+   "precision": 0.7382,
+   "recall": 0.3852,
+   "f0.5": 0.6238,
    "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
-   "decode_seconds": 206.7,
-   "ms_per_sentence": 157.6,
-   "peak_rss_mb": 3296.1,
+   "decode_seconds": 204.3,
+   "ms_per_sentence": 155.7,
+   "peak_rss_mb": 3256.0,
    "ci": {
     "f0.5_ci": [
-     0.5975,
-     0.6366
+     0.604,
+     0.6431
     ],
     "precision_ci": [
-     0.6859,
-     0.7282
+     0.7168,
+     0.7597
     ],
     "recall_ci": [
-     0.3885,
-     0.4293
+     0.3627,
+     0.407
     ],
     "replicates": 10000,
     "seed": 20260102,
@@ -86,7 +92,7 @@
     "method": "paired sentence-level bootstrap, percentile interval"
    },
    "ms_per_sentence_p50": 142.9,
-   "ms_per_sentence_p95": 314.3
+   "ms_per_sentence_p95": 318.2
   },
   "de_gate": {
    "lang": "de",

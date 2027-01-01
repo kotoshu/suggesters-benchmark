@@ -15,11 +15,12 @@ decode at 4 rounds through the serving path (`../grammar_decode.rb`).
 - `system`, `version`, `lang`, `benchmark`, `license`, `artifact_url`,
   `artifact_sha256`, `artifact_bytes`, `runner`.
 - `row`: a `results/grammar.json`-shaped row — `rounds` (4),
-  `min_confidence` and how it was selected, `scorer`, `precision`,
-  `recall`, `f0.5`, `decode_seconds`, `ms_per_sentence` (including model
-  load), `ms_per_sentence_p50`, `ms_per_sentence_p95`, `peak_rss_mb`, and
-  the `ci` block from `bootstrap_ci.py` (10,000 replicates, seed 20260102,
-  alpha 0.05, paired sentence-level bootstrap).
+  `min_confidence` and how it was selected, `accept_head` when the serving
+  row enables a sentence-level accept head (threshold and sha256), `scorer`,
+  `precision`, `recall`, `f0.5`, `decode_seconds`, `ms_per_sentence`
+  (including model load), `ms_per_sentence_p50`, `ms_per_sentence_p95`,
+  `peak_rss_mb`, and the `ci` block from `bootstrap_ci.py` (10,000
+  replicates, seed 20260102, alpha 0.05, paired sentence-level bootstrap).
 - `error_types`: for English, the `m2_type_attribution.py --json` output
   path or inline table; `null` for German (the slice has no error-type
   labels).
@@ -61,8 +62,10 @@ python3 bootstrap_ci.py --counts-a my-counts.json \
 - [ ] Decode is 4 rounds, whitespace-tokenised, through
       `grammar_decode.rb` or an implementation that reproduces it
       token-for-token on the slice.
-- [ ] The gate row is `MIN_CONFIDENCE 0.0`; the serving row states its
-      `min_confidence` and how it was chosen (if tuned on CoNLL-14, say so).
+- [ ] The gate row is `MIN_CONFIDENCE 0.0` with any sentence-level accept
+      head disabled (tagger alone); the serving row states its
+      `min_confidence`, any accept head threshold, and how they were chosen
+      (if tuned on CoNLL-14, say so).
 - [ ] `precision`, `recall`, `f0.5` reproduce from the submitted decoded
       output with the stated scorer; `artifact_sha256` matches the file
       measured.

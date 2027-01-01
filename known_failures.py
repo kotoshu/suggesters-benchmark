@@ -317,6 +317,11 @@ def render_card(row_key, row, results, attribution=None, examples=None,
         f"{row.get('min_confidence', '?')}, slice `{row.get('slice', '?')}`",
         f"- Scorer: {row.get('scorer', 'not recorded')}",
     ]
+    head = row.get("accept_head") or {}
+    if head.get("enabled"):
+        header.append(
+            f"- Accept head: enabled at threshold {head.get('threshold', '?')}"
+            + (f", sha256 `{head['sha256']}`" if head.get("sha256") else ""))
     if results.get("environment"):
         header.append(f"- Environment: {results['environment']}")
     header += [
