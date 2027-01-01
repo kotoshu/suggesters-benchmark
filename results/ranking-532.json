@@ -60,7 +60,8 @@
      "top5": 0.2467,
      "n": 300
     }
-   }
+   },
+   "note": "Shipped default in 1.0.24 and after this evaluation (opt-in only)."
   },
   "typo_retrieval_on": {
    "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 300 --only kotoshu",
@@ -98,7 +99,10 @@
      "top5": 0.6467,
      "n": 300
     }
-   }
+   },
+   "note": "Promotion candidate measured before the adoption decision; the promotion was reverted and the shipped default stays off.",
+   "promotion_candidate": true,
+   "label": "promotion candidate (en default; reverted)"
   },
   "personalization_synthetic": {
    "command": "ruby scripts/bench_personalization.rb --max 200",
@@ -178,7 +182,7 @@
  },
  "verdicts": {
   "phonetic": "null: Soundex and Metaphone produced identical top-1/3/5 on both classes (n=1000 each); Soundex stays the default, Metaphone ships behind KOTOSHU_PHONETIC_ALGORITHM=metaphone.",
-  "typo_retrieval": "adopted for English default: nonword unchanged, realword +12.0/+28.0/+40.0 pp top-1/3/5; the branch default reproduces the on-arm exactly. Other languages remain opt-in.",
+  "typo_retrieval": "measured gain, not promoted: the opt-in arm improves realword top-1/3/5 by +12.0/+28.0/+40.0 pp with nonword unchanged, but making it the English default regressed the dictionary-grounding and empty-slate contract checks in the native suite (suggest answered correctly spelled words and emitted out-of-dictionary tier candidates, e.g. definately -> definatly). The layer stays opt-in in every language; no default changed.",
   "personalization": "opt-in local learner: synthetic accept-once top-1 +4.5 pp (nonword) and +3.0 pp (realword), personal-word boost +4.0 pp and +2.0 pp, 0 pairs worsened; off by default."
  }
 }
