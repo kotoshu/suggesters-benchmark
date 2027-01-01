@@ -175,7 +175,9 @@ and remain untouched.
 model from `https://huggingface.co/kotoshu/grammar-<lang>`, through the
 gem's serving path (`grammar_decode.rb`: `Kotoshu::Grammar::Tagger.from_dir`
 + `GectorDecoder`), and scores the output. Protocol per language is
-declared under `grammar:` in `lanes.yaml`.
+declared under `grammar:` in `lanes.yaml`. The gate row decodes the tagger
+alone (`MIN_CONFIDENCE 0.0`, accept head disabled); the serving row leaves
+the floor and the accept head to the artifact's `serving.json`.
 
 Requirements: Ruby, `gem install kotoshu onnxruntime` (kotoshu 1.0.24 or
 newer), Python 3 with `numpy` for the official M² scorer.
@@ -192,10 +194,15 @@ python3 grammar_bench.py --lang en --conll14-dir /path/to/conll14 \
     --rounds 4 --min-confidence 0.0
 
 # calibrated serving row: leave MIN_CONFIDENCE unset so the artifact's
-# serving.json min_confidence applies
+# serving.json min_confidence and accept_head apply
 python3 grammar_bench.py --lang en --conll14-dir /path/to/conll14 \
     --m2scorer /path/to/m2scorer/scripts/m2scorer.py --rounds 4 --min-confidence serving
 ```
+
+`--min-confidence 0.0` also disables any sentence-level accept head
+(`ACCEPT_HEAD=0` in `grammar_decode.rb`), which is the gate protocol; a
+sentence-level accept head enabled in `serving.json` applies only when the
+row leaves the operating point to the artifact or passes a non-zero floor.
 
 `--conll14-dir` carries `conll14_sources.txt` (1,312 sentences) and
 `official-2014.combined.m2`, the official CoNLL-2014 shared-task test
@@ -206,7 +213,7 @@ sentence pairs (`corrupted<TAB>clean`), one edit per sentence, from the
 project's German corruption pack over German Wikipedia text
 (CC BY-SA 4.0; the corruption labels are the project's own).
 
-### Results (2026-12-31)
+### Results (2026-12-31; English serving row re-measured 2027-01-02)
 
 Decoded from the shipped artifacts on an x86-64 CPU runner (HF Jobs
 `cpu-performance`, `ruby:3.4`, kotoshu 1.0.24 x86_64-linux platform gem,
@@ -217,8 +224,8 @@ onnxruntime 0.11.9). Frozen numbers in `results/grammar.json`;
 
 | model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence incl load (p50 / p95) | peak RSS | artifact sha256 |
 |---|---|---|---|---|---|---|---|
-| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 (148.3 / 354.1) | 3255.9 MB | `45c1b050…149c701` |
-| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 | 0.4093 | **0.6172** | 157.6 (142.9 / 314.3) | 3296.1 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (gate, accept head disabled) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 (148.3 / 354.1) | 3255.9 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (serving, mc 0.8 + accept head T 0.5, 844,761,900 bytes) | 0.8 | 0.7382 | 0.3852 | **0.6238** | 155.7 (142.9 / 318.2) | 3256.0 MB | `45c1b050…149c701` |
 
 **German — strict span scorer, `data/grammar/de.heldout.tsv`, 1,500 pairs, 4 rounds**
 
@@ -230,13 +237,19 @@ The same numbers are stated on the grammar models page
 (`kotoshu.github.io/grammars`). `kotoshu/grammar-de` ships
 `min_confidence: 0.0` in `serving.json`, so its gate and serving rows
 coincide; the slice carries one edit per sentence, so the 4-round decode
-equals the 1-round decode the page states. Every run prints the artifact
-SHA-256 it measured, so a different artifact can never be mistaken for the
-pinned one. `p50 / p95` are per-sentence decode wall times in milliseconds,
-excluding model load, recorded by `grammar_decode.rb` (`TIMINGS_OUT`) and
-summarised by `grammar_bench.py` as `ms_per_sentence_p50` /
-`ms_per_sentence_p95`; they come from the 2027-01-02 re-decode on the same
-runner (whose point estimates reproduced the frozen rows), and the
+equals the 1-round decode the page states. `kotoshu/grammar-en` ships
+`min_confidence: 0.8` with the sentence-level accept head enabled at
+threshold 0.5 (`accept_head.json`, the #459 linear gate, sha256
+`75200030…f645`); the serving row is re-measured from that shipped
+configuration (2027-01-02), and the gate row decodes the tagger alone with
+the head disabled (`ACCEPT_HEAD=0`, reproducing the frozen gate counts
+byte-for-byte). Every run prints the artifact SHA-256 it measured, so a
+different artifact can never be mistaken for the pinned one. `p50 / p95`
+are per-sentence decode wall times in milliseconds, excluding model load,
+recorded by `grammar_decode.rb` (`TIMINGS_OUT`) and summarised by
+`grammar_bench.py` as `ms_per_sentence_p50` / `ms_per_sentence_p95`; the
+serving values come from the 2027-01-02 accept-head ship re-measurement and
+the others from the 2027-01-02 re-decode on the same runner, and the
 distribution is right-skewed (long sentences dominate the tail).
 
 Known-failures cards for each measured row: [en_gate](cards/en_gate.md),
@@ -256,27 +269,34 @@ All four rows carry `ci` blocks computed with `bootstrap_ci.py` (10,000
 replicates, seed 20260102) from the per-sentence counts of a fresh decode on
 the same HF Jobs runner; the fresh rows reproduce the frozen artifact sha256
 and point estimates to the digit. The counts are committed in
-`results/counts/` and the `ci` blocks in `results/grammar.json`.
+`results/counts/` and the `ci` blocks in `results/grammar.json`; the
+English serving block and counts were refreshed from the shipped
+accept-head decode (job `k27-q2-ship`, 2027-01-02).
 
 | row | P 95% CI | R 95% CI | F0.5 95% CI |
 |---|---|---|---|
 | en_gate | [0.6434, 0.6828] | [0.4360, 0.4778] | [0.5899, 0.6264] |
-| en_serving | [0.6859, 0.7282] | [0.3885, 0.4293] | [0.5975, 0.6366] |
+| en_serving (accept head T 0.5) | [0.7168, 0.7597] | [0.3627, 0.4070] | [0.6040, 0.6431] |
 | de_gate (= de_serving) | [0.9554, 0.9810] | [0.4493, 0.5004] | [0.7847, 0.8181] |
 
 Paired difference for the English gate minus serving rows on the same 1,312
-sentences (`results/ci/en_gate_vs_serving.json`): F0.5 -0.0090, 95% CI
-[-0.0184, 0.0005], bootstrap sign p = 0.0602; precision -0.0439, 95% CI
-[-0.0562, -0.0320], p = 0.0 (0 of 10,000 replicates favour the gate); recall
-+0.0478, 95% CI [0.0390, 0.0571], p = 0.0. The gate-to-serving F0.5 move is
-not distinguishable from zero at 5% on this slice, while serving trades lower
-precision for higher recall.
+sentences (`results/ci/en_gate_vs_serving.json`): F0.5 -0.0157, 95% CI
+[-0.0269, -0.0043], bootstrap sign p = 0.0046; precision -0.0752, 95% CI
+[-0.0909, -0.0600], p = 0.0 (0 of 10,000 replicates favour the gate); recall
++0.0718, 95% CI [0.0608, 0.0831], p = 0.0. With the accept head shipped,
+the serving row is 1.57 points above the tagger-only gate and the paired
+interval excludes zero; the head-on serving row is also above the head-off
+serving row (0.6172) by +0.0067, paired 95% CI [0.0002, 0.0130], p = 0.043
+(from the 2027-01-02 threshold sweep). Head-off, the earlier gate-to-serving
+difference was -0.0090 [-0.0184, 0.0005], p = 0.060, not distinguishable
+from zero at 5%.
 
 The English per-error-type attribution from the same decode is in
 `results/attribution/en_gate.json` and `en_serving.json` (official M²
 matching): the largest shares of missed gold edits on the gate row are Wci
-(20.3%), Mec (11.1%), ArtOrDet (9.0%), Prep (7.6%) and Nn (7.1%); the full
-tables are in the cards.
+(20.3%), Mec (11.1%), ArtOrDet (9.0%), Prep (7.6%) and Nn (7.1%); on the
+serving row they are Wci (18.3%), Mec (11.7%), ArtOrDet (9.9%), Prep
+(8.2%) and Nn (7.2%). The full tables are in the cards.
 
 ### Confidence intervals and paired comparisons (#518)
 

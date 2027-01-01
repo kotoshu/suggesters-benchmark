@@ -52,8 +52,10 @@ scoring:
 # Grammar correction lane (#429): grammar_bench.py decodes a pinned input
 # slice with a published kotoshu grammar model through the gem's serving
 # path (grammar_decode.rb) and scores it with the protocol's scorer.
-# `gate` rows decode at MIN_CONFIDENCE 0.0; `serving` rows leave it unset
-# so the artifact's serving.json min_confidence applies.
+# `gate` rows decode the tagger alone at MIN_CONFIDENCE 0.0 with any
+# sentence-level accept head disabled (ACCEPT_HEAD=0); `serving` rows leave
+# MIN_CONFIDENCE unset so the artifact's serving.json min_confidence and
+# accept_head apply.
 #
 # Per-release rows and CI (#518): each measured row lives in
 # results/grammar.json and may carry an optional `ci` block:
@@ -81,8 +83,8 @@ grammar:
       slice: official CoNLL-14 test set (conll14_sources.txt; not redistributed here)
       scorer: official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2)
       rounds: 4
-      gate: {min_confidence: 0.0}
-      serving: {min_confidence: serving}   # 0.8, shipped in serving.json
+      gate: {min_confidence: 0.0, accept_head: disabled}
+      serving: {min_confidence: serving}   # 0.8 + accept_head threshold 0.5, shipped in serving.json
     de:
       repo: kotoshu/grammar-de
       artifact: gec-tagger.int8.onnx

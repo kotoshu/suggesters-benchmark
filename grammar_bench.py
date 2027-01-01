@@ -21,7 +21,9 @@ https://huggingface.co/kotoshu/grammar-<lang> into grammar_models/
 
 --min-confidence serving (the default) leaves MIN_CONFIDENCE unset so the
 artifact's serving.json min_confidence applies: that is the calibrated
-serving row. --min-confidence 0.0 is the gate protocol.
+serving row (with any sentence-level accept_head enabled in serving.json).
+--min-confidence 0.0 is the gate protocol: the tagger alone, with any
+accept_head disabled (ACCEPT_HEAD=0).
 
 Per-release rows and CI (#518): --decoded-out saves the decoded sentences,
 --counts saves gold_score.py per-sentence counts (de), and --ci-json attaches
@@ -117,6 +119,16 @@ def percentile(sorted_values, q):
     return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
 
 
+def gate_decodes_model_only(min_confidence):
+    """Gate rows (explicit MIN_CONFIDENCE 0.0) decode the tagger alone: a
+    sentence-level accept head enabled in serving.json is disabled through
+    ACCEPT_HEAD=0. Serving rows (and other explicit floors) keep the
+    artifact's serving configuration."""
+    if min_confidence == "serving":
+        return False
+    return float(min_confidence) == 0.0
+
+
 def decode(model_dir, sources, rounds, min_confidence, decoded_out=""):
     with tempfile.TemporaryDirectory() as td:
         src = Path(td) / "sources.txt"
@@ -125,8 +137,11 @@ def decode(model_dir, sources, rounds, min_confidence, decoded_out=""):
         src.write_text("\n".join(sources) + "\n", encoding="utf-8")
         env = dict(os.environ, ROUNDS=str(rounds), TIMINGS_OUT=str(timings_path))
         env.pop("MIN_CONFIDENCE", None)
+        env.pop("ACCEPT_HEAD", None)
         if min_confidence != "serving":
             env["MIN_CONFIDENCE"] = str(min_confidence)
+        if gate_decodes_model_only(min_confidence):
+            env["ACCEPT_HEAD"] = "0"
         t0 = time.monotonic()
         proc = subprocess.run(
             ["ruby", str(HERE / "grammar_decode.rb"), str(model_dir), str(src), str(out)],
@@ -240,9 +255,16 @@ def main():
     metrics = (score_de(decoded, len(sources), counts_out=args.counts)
                if args.lang == "de" else score_en(decoded, args))
 
+    accept_head = None
     if args.min_confidence == "serving":
         serving = json.loads((model_dir / "serving.json").read_text()) if (model_dir / "serving.json").exists() else {}
         mc = serving.get("min_confidence", 0.0)
+        head = serving.get("accept_head") or {}
+        if head.get("enabled"):
+            accept_head = {"enabled": True, "threshold": head.get("threshold")}
+            head_path = model_dir / "accept_head.json"
+            if head_path.exists():
+                accept_head["sha256"] = sha256_file(head_path)
     else:
         mc = float(args.min_confidence)
     model_path = model_dir / "gec-tagger.int8.onnx"
@@ -267,6 +289,8 @@ def main():
                                 if timings else None),
         "peak_rss_mb": round(peak_mb, 1),
     }
+    if accept_head is not None:
+        result["accept_head"] = accept_head
     if args.ci_json:
         try:
             boot = json.loads(Path(args.ci_json).read_text(encoding="utf-8"))

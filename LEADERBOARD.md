@@ -10,8 +10,9 @@ The benchmark is CoNLL-2014 for English (official M² scorer,
 `--max_unchanged_words 2`, 1,312 sentences) and the held-out corruption
 slice `data/grammar/de.heldout.tsv` for German (strict span scorer,
 1,500 pairs). Both decode through the kotoshu gem's serving path at 4
-rounds; `MIN_CONFIDENCE 0.0` is the gate row, the artifact's
-`serving.json` value is the calibrated serving row.
+rounds; `MIN_CONFIDENCE 0.0` with any sentence-level accept head disabled
+(tagger alone) is the gate row, the artifact's `serving.json` value and
+accept head are the calibrated serving row.
 
 ## Measured rows
 
@@ -22,7 +23,7 @@ numbers and the exact per-row JSON are in `results/grammar.json`.
 | system | lang | benchmark | P | R | F0.5 | rounds | MIN_CONF | scorer | artifact sha256 | model size | ms/sentence incl load (p50 / p95) | peak RSS |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | kotoshu `grammar-en` v0.6.0 (gate) | en | CoNLL-14 (1,312) | 0.6630 | 0.4570 | **0.6082** | 4 | 0.0 | official M² | `45c1b0508a6ed6c56216788583b5dd548c2349bdcab172293bb0403ca149c701` | 844,761,900 B | 169.2 (148.3 / 354.1) | 3255.9 MB |
-| kotoshu `grammar-en` v0.6.0 (serving) | en | CoNLL-14 (1,312) | 0.7069 | 0.4093 | **0.6172** | 4 | 0.8 | official M² | `45c1b0508a6ed6c56216788583b5dd548c2349bdcab172293bb0403ca149c701` | 844,761,900 B | 157.6 (142.9 / 314.3) | 3296.1 MB |
+| kotoshu `grammar-en` v0.6.0 (serving, accept head T 0.5) | en | CoNLL-14 (1,312) | 0.7382 | 0.3852 | **0.6238** | 4 | 0.8 | official M² | `45c1b0508a6ed6c56216788583b5dd548c2349bdcab172293bb0403ca149c701` | 844,761,900 B | 155.7 (142.9 / 318.2) | 3256.0 MB |
 | kotoshu `grammar-de` (gate = serving) | de | `de.heldout.tsv` (1,500) | 0.9686 | 0.4748 | **0.8018** | 4 | 0.0 | strict span | `8427c45f84d34505e7e69b6f127fb473fe553b474d69c86c643c3fdac004699b` | 281,995,931 B | 61.8 (54.0 / 122.9) | 1150.9 MB |
 
 `ms/sentence` includes model load (one decode pass over the whole slice).
@@ -30,10 +31,13 @@ numbers and the exact per-row JSON are in `results/grammar.json`.
 model load, from the 2027-01-02 re-decode on the same runner
 (`grammar_decode.rb` `TIMINGS_OUT`, summarised by `grammar_bench.py` as
 `ms_per_sentence_p50` / `ms_per_sentence_p95`); the point estimates
-reproduced the frozen rows within tolerance. The per-sentence distribution
-is right-skewed: long sentences dominate the p95 tail. The German slice
-carries one edit per sentence, so the 4-round decode equals the 1-round
-decode stated on the kotoshu grammar models page.
+reproduced the frozen rows within tolerance. The serving row was
+re-measured from the shipped `serving.json` (`min_confidence` 0.8 plus the
+sentence-level accept head, `accept_head.json` at threshold 0.5); the gate
+row decodes the tagger alone and is unchanged. The per-sentence
+distribution is right-skewed: long sentences dominate the p95 tail. The
+German slice carries one edit per sentence, so the 4-round decode equals the
+1-round decode stated on the kotoshu grammar models page.
 
 Known-failures cards for each measured row: [en_gate](cards/en_gate.md),
 [en_serving](cards/en_serving.md), [de_gate](cards/de_gate.md),
@@ -54,16 +58,19 @@ sha256 and point estimates above to the digit. The counts are committed in
 | row | P | P 95% CI | R | R 95% CI | F0.5 | F0.5 95% CI |
 |---|---|---|---|---|---|---|
 | en_gate | 0.6630 | [0.6434, 0.6828] | 0.4570 | [0.4360, 0.4778] | 0.6082 | [0.5899, 0.6264] |
-| en_serving | 0.7069 | [0.6859, 0.7282] | 0.4093 | [0.3885, 0.4293] | 0.6172 | [0.5975, 0.6366] |
+| en_serving (accept head T 0.5) | 0.7382 | [0.7168, 0.7597] | 0.3852 | [0.3627, 0.4070] | 0.6238 | [0.6040, 0.6431] |
 | de_gate (= de_serving) | 0.9686 | [0.9554, 0.9810] | 0.4748 | [0.4493, 0.5004] | 0.8018 | [0.7847, 0.8181] |
 
 Paired difference for the English gate minus serving rows on the same 1,312
-sentences (`results/ci/en_gate_vs_serving.json`): F0.5 -0.0090, 95% CI
-[-0.0184, 0.0005], bootstrap sign p = 0.0602; precision -0.0439, 95% CI
-[-0.0562, -0.0320], p = 0.0 (0 of 10,000 replicates favour the gate); recall
-+0.0478, 95% CI [0.0390, 0.0571], p = 0.0. So the gate-to-serving F0.5 move is
-not distinguishable from zero at 5% on this slice, while serving trades lower
-precision for higher recall.
+sentences (`results/ci/en_gate_vs_serving.json`): F0.5 -0.0157, 95% CI
+[-0.0269, -0.0043], bootstrap sign p = 0.0046; precision -0.0752, 95% CI
+[-0.0909, -0.0600], p = 0.0 (0 of 10,000 replicates favour the gate); recall
++0.0718, 95% CI [0.0608, 0.0831], p = 0.0. With the accept head shipped the
+serving row is 1.57 points above the tagger-only gate and the paired
+interval excludes zero; the head-on serving row is also above the head-off
+serving row (0.6172) by +0.0067, 95% CI [0.0002, 0.0130], p = 0.043 (from
+the 2027-01-02 sweep). Head-off, the gate-to-serving F0.5 difference was
+-0.0090 [-0.0184, 0.0005], p = 0.060, not distinguishable from zero.
 
 ## Per-release rows and CI
 
@@ -90,30 +97,33 @@ for the English rows. The full per-type tables are in `cards/en_gate.md` and
 
 | error type | gold (gate) | recall (gate) | miss share (gate) | gold (serving) | recall (serving) | miss share (serving) |
 |---|---:|---:|---:|---:|---:|---:|
-| ArtOrDet | 399 | 0.659 | 9.0% | 387 | 0.612 | 9.3% |
-| Mec | 384 | 0.562 | 11.1% | 379 | 0.509 | 11.6% |
-| Wci | 364 | 0.157 | 20.3% | 354 | 0.127 | 19.2% |
-| Prep | 321 | 0.642 | 7.6% | 309 | 0.579 | 8.1% |
-| Nn | 225 | 0.524 | 7.1% | 218 | 0.486 | 7.0% |
-| Rloc- | 143 | 0.322 | 6.4% | 132 | 0.280 | 5.9% |
-| Vt | 131 | 0.443 | 4.8% | 132 | 0.341 | 5.4% |
-| SVA | 124 | 0.597 | 3.3% | 121 | 0.570 | 3.2% |
-| Vform | 117 | 0.402 | 4.6% | 116 | 0.345 | 4.7% |
-| Pref | 100 | 0.360 | 4.2% | 101 | 0.297 | 4.4% |
-| Wform | 82 | 0.402 | 3.2% | 86 | 0.372 | 3.4% |
-| Trans | 77 | 0.286 | 3.6% | 79 | 0.228 | 3.8% |
-| other 15 types | 314 | 0.303 | 14.5% | 303 | 0.267 | 13.8% |
-| **total** | **2,781** | **0.457** | | **2,717** | **0.409** | |
+| ArtOrDet | 399 | 0.659 | 9.0% | 376 | 0.575 | 9.9% |
+| Mec | 384 | 0.562 | 11.1% | 364 | 0.481 | 11.7% |
+| Wci | 364 | 0.157 | 20.3% | 340 | 0.127 | 18.3% |
+| Prep | 321 | 0.642 | 7.6% | 288 | 0.538 | 8.2% |
+| Nn | 225 | 0.524 | 7.1% | 215 | 0.461 | 7.2% |
+| Rloc- | 143 | 0.322 | 6.4% | 122 | 0.246 | 5.7% |
+| Vt | 131 | 0.443 | 4.8% | 132 | 0.326 | 5.5% |
+| SVA | 124 | 0.597 | 3.3% | 119 | 0.563 | 3.2% |
+| Vform | 117 | 0.402 | 4.6% | 115 | 0.330 | 4.8% |
+| Pref | 100 | 0.360 | 4.2% | 99 | 0.293 | 4.3% |
+| Wform | 82 | 0.402 | 3.2% | 88 | 0.352 | 3.5% |
+| Trans | 77 | 0.286 | 3.6% | 80 | 0.212 | 3.9% |
+| other 15 types | 314 | 0.303 | 14.5% | 297 | 0.242 | 13.9% |
+| **total** | **2,781** | **0.457** | | **2,635** | **0.385** | |
 
 Word choice and confusion (`Wci`) is the largest miss bucket — one in five
-missed gold edits at the gate (recall 0.157) — followed by mechanics (`Mec`,
-11.1%), articles/determiners (`ArtOrDet`, 9.0%) and prepositions (`Prep`,
-7.6%). Recall is highest on `Pform` (0.731), `ArtOrDet` (0.659) and `Prep`
-(0.642). The stricter 0.8 serving floor lowers recall in every large
-category while lifting precision. The gold-edit total differs slightly
-between rows (2,781 gate / 2,717 serving) because the official scorer
-selects an annotator per sentence against the cumulative score. The German
-slice carries no M² error-type labels (all 1,430 gold edits are single-token
+missed gold edits at the gate (recall 0.157) and 18.3% on the serving row
+(recall 0.127) — followed by mechanics (`Mec`, 11.7% serving), articles and
+determiners (`ArtOrDet`, 9.9%) and prepositions (`Prep`, 8.2%). Gate recall
+is highest on `Pform` (0.731), `ArtOrDet` (0.659) and `Prep` (0.642);
+serving recall is highest on `ArtOrDet` (0.575), `SVA` (0.563) and `Prep`
+(0.538). The 0.8 serving floor and the sentence-level accept head revert
+low-scoring sentence edit sets, lowering recall across the large categories
+while lifting precision to 0.7382. The gold-edit total differs between rows
+(2,781 gate / 2,635 serving) because the official scorer selects an
+annotator per sentence against the cumulative score. The German slice
+carries no M² error-type labels (all 1,430 gold edits are single-token
 substitutions; 70 clean sentences), so no type table exists for German.
 
 ## Published reference rows (not on-device)
@@ -151,16 +161,19 @@ the invitation is explicit:
 The kotoshu rows are single-file ONNX taggers that run on a CPU without a
 Python runtime and without network access. On the one public benchmark they
 report, they score F0.5 0.6082 (95% CI [0.5899, 0.6264]) at the gate and
-0.6172 ([0.5975, 0.6366]) at the calibrated serving point. They sit about
-3.6 to 4.8 points below the 2019 GECToR baselines and well below the
-ensemble leaders, and that gap is several times the 95% confidence-interval
-half-width (about 1.8–2.0 points): the gap is larger than sampling noise and
-is stated, not explained away. The difference between the gate and serving
-rows themselves is smaller than the interval and is not claimed as a quality
-gain. The other languages' held-out corruption benchmarks are constructed
-by the project and are not comparable to a public leaderboard; a system
-measured on a different suite is not comparable with these rows (see
-kotoshu.github.io/grammars).
+0.6238 ([0.6040, 0.6431]) at the calibrated serving point (MIN_CONFIDENCE
+0.8 plus the shipped accept head at threshold 0.5). The gate row sits about
+4.5 to 5.7 points below the 2019 GECToR baselines and the serving row 2.9 to
+4.1 points below them, and both are well below the ensemble leaders; the
+gate gap is several times the 95% confidence-interval half-width (about
+1.9–2.0 points) and the serving gap about 1.5 to 2.1 times, so the gap is
+larger than sampling noise and is stated, not explained away. The serving
+row is also 1.57 points above the gate in this configuration (paired 95% CI
+[0.0043, 0.0269], p = 0.005), a measured gain from the accept head rather
+than an operating-point description. The other languages' held-out
+corruption benchmarks are constructed by the project and are not comparable
+to a public leaderboard; a system measured on a different suite is not
+comparable with these rows (see kotoshu.github.io/grammars).
 
 ## CJK spelling candidate lane (issue #531)
 
@@ -236,9 +249,11 @@ grammar-cjk v11 JWTD row is unchanged at 0.319).
    ```
 
    `--min-confidence serving` leaves `MIN_CONFIDENCE` unset so the
-   artifact's `serving.json` applies. The row JSON carries the artifact
-   SHA-256, size, latency, p50/p95 and peak RSS measured in the same decode
-   run; `--ci-json my-row-ci.json` attaches the `ci` block to the row.
+   artifact's `serving.json` applies, including any sentence-level
+   `accept_head`; `--min-confidence 0.0` is the gate row and disables the
+   accept head (tagger alone). The row JSON carries the artifact SHA-256,
+   size, latency, p50/p95 and peak RSS measured in the same decode run;
+   `--ci-json my-row-ci.json` attaches the `ci` block to the row.
 
 2. Copy `submissions/row.template.json`, fill it in, and open a pull request
    adding `submissions/<your-system>.json` and a row to the measured table.
@@ -254,8 +269,10 @@ grammar-cjk v11 JWTD row is unchanged at 0.319).
    licence the submitter can redistribute; it runs on CPU with no network on
    the check path; the decode is 4 rounds, whitespace-tokenised, through the
    serving path or an implementation that reproduces it token-for-token; the
-   gate row is `MIN_CONFIDENCE 0.0`, and the serving row states its operating
-   point and how it was selected (if threshold-tuned on CoNLL-14, say so);
+   gate row is `MIN_CONFIDENCE 0.0` with any sentence-level accept head
+   disabled (tagger alone), and the serving row states its operating point —
+   floor and accept head threshold — and how it was selected (if
+   threshold-tuned on CoNLL-14, say so);
    the CI is a paired sentence-level bootstrap with the seed and replicate
    count stated; for English the M² type table is present; latency and
    memory are reported from the same run with the runner named.

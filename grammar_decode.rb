@@ -17,6 +17,10 @@
 #
 # TIMINGS_OUT, when set, receives one decode wall time in milliseconds
 # per sentence (excluding model load), in input order.
+#
+# ACCEPT_HEAD=0 disables a sentence-level accept head enabled in the
+# artifact's serving.json (the gate protocol decodes the tagger alone);
+# unset defers to serving.json.
 
 model_dir, input, output = ARGV
 abort "usage: grammar_decode.rb MODEL_DIR IN.txt OUT.txt" unless model_dir && input && output
@@ -25,10 +29,12 @@ require "kotoshu"
 
 rounds = (ENV["ROUNDS"] || "4").to_i
 min_confidence = ENV["MIN_CONFIDENCE"]&.to_f
+accept_head = ENV["ACCEPT_HEAD"] == "0" ? false : nil
 
 tagger = Kotoshu::Grammar::Tagger.from_dir(model_dir)
 decoder = Kotoshu::Grammar::GectorDecoder.new(
-  tagger: tagger, rounds: rounds, min_confidence: min_confidence
+  tagger: tagger, rounds: rounds, min_confidence: min_confidence,
+  accept_head: accept_head
 )
 
 timings = ENV["TIMINGS_OUT"] ? File.open(ENV["TIMINGS_OUT"], "w") : nil
