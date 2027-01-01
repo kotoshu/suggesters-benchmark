@@ -162,6 +162,49 @@ by the project and are not comparable to a public leaderboard; a system
 measured on a different suite is not comparable with these rows (see
 kotoshu.github.io/grammars).
 
+## CJK spelling candidate lane (issue #531)
+
+Candidate coverage of the Chinese pinyin/homophone layer, measured
+2027-01-02 on macOS arm64 (Ruby 4.1.0, kotoshu 1.0.24) and frozen in
+`results/cjk-homophone.json`. These are **candidate-coverage rows, not
+correction-accuracy rows**: the layer generates same-length dictionary
+words over one variant-pure frequency list (zh-Hans-CN, 90,380 words)
+by replacing one or two characters with pinyin homophones, ranked by
+(substitutions, frequency rank). No context scorer ships, so the rows
+measure whether the right word is reachable and how highly it ranks,
+not whether a single candidate would be chosen.
+
+Data: CSCD-NS test split (5,000 rows) and a deterministic stride-100
+sample across the four LCSTS-IME-2M parts (20,300 rows read), from the
+private `kotoshu/cscd-ns` mirror; only aggregate counts are published.
+"Changed pairs" are aligned minimal edit spans; strict = same pinyin
+syllable including tone, toneless = tone ignored, fuzzy = toneless plus
+the Mandarin confusable pairs (z/zh, c/ch, s/sh, n/l, en/eng, in/ing,
+an/ang, ian/iang, uan/uang).
+
+| dataset | edited rows | changed char pairs | strict | toneless | fuzzy | char hit@1 / @10 (toneless) | word hit@1 / @10 (toneless) | word hit@10 (fuzzy) | mean ms |
+|---|---:|---:|---:|---:|---:|---|---|---|---:|
+| CSCD-NS test | 2,303 | 2,528 | 0.5850 | 0.8394 | 0.8964 | 0.2869 / 0.7140 | 0.3516 / 0.7253 | 0.8462 | 0.066 |
+| LCSTS-IME-2M stride-100 sample | 17,649 | 29,229 | 0.3865 | 0.8607 | 0.9082 | 0.3516 / 0.7703 | 0.4568 / 0.7810 | 0.8505 | 0.212 |
+
+"strict / toneless / fuzzy" are the share of changed character pairs
+that are homophones at each level. Character candidates cover
+single-change rows whose right character is a one-character lexicon
+entry (n = 2,091 and 9,071); word candidates cover aligned spans of two
+or more characters whose right form is in the lexicon and needs one or
+two substitutions (n = 91 and 3,297). IME-injected errors are mostly
+toneless homophones (86.1% of pairs) while native-speaker errors also
+include ~10% non-homophone (visual or grammatical) edits. Full
+per-level hit rates, span counts and method are in the kotoshu
+repository (`eval/cjk/README.md`, `eval/cjk/results.json`).
+
+Related lane results recorded elsewhere: the Korean spacing rule tier
+(original rules, `Kotoshu::Grammar::KoreanSpacing`) emits 2 findings on
+a 122,073-character Korean Wikipedia excerpt, both genuine spacing
+errors in the source text, 0 false positives by inspection; no cleared
+Japanese real-error dataset ships (JWTD remains research-licensed, the
+grammar-cjk v11 JWTD row is unchanged at 0.319).
+
 ## Submitting a row
 
 1. Run the harness on your artifact with the pinned protocol. Keep decoded
