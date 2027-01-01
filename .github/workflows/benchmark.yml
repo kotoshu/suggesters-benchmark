@@ -53,13 +53,20 @@ jobs:
           ruby-version: "3.4"
       - name: Install kotoshu
         run: gem install --no-document kotoshu onnxruntime
-      - name: Run the German grammar row (gate)
+      - name: Run the German grammar row (gate) with per-sentence counts
         run: |
           python3 grammar_bench.py --lang de --rounds 4 --min-confidence 0.0 \
             --compare results/grammar.json --compare-row de_gate --tolerance 0.005 \
-            --json grammar-de.json
+            --counts grammar-de.counts.json --json grammar-de.json
+      - name: Paired sentence-level bootstrap interval
+        run: |
+          python3 bootstrap_ci.py --counts-a grammar-de.counts.json \
+            --label-a "grammar-de" --out grammar-de.ci.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: grammar-de-result
-          path: grammar-de.json
+          path: |
+            grammar-de.json
+            grammar-de.counts.json
+            grammar-de.ci.json

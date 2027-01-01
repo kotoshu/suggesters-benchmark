@@ -98,12 +98,23 @@ def read_sources(lang, args):
     return lines[: args.max] if args.max else lines
 
 
+def percentile(sorted_values, q):
+    """Linear-interpolated percentile, q in [0, 1] (same rule as bootstrap_ci)."""
+    if not sorted_values:
+        return 0.0
+    pos = q * (len(sorted_values) - 1)
+    lo = int(pos // 1)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
+
+
 def decode(model_dir, sources, rounds, min_confidence):
     with tempfile.TemporaryDirectory() as td:
         src = Path(td) / "sources.txt"
         out = Path(td) / "decoded.txt"
+        timings_path = Path(td) / "timings.txt"
         src.write_text("\n".join(sources) + "\n", encoding="utf-8")
-        env = dict(os.environ, ROUNDS=str(rounds))
+        env = dict(os.environ, ROUNDS=str(rounds), TIMINGS_OUT=str(timings_path))
         env.pop("MIN_CONFIDENCE", None)
         if min_confidence != "serving":
             env["MIN_CONFIDENCE"] = str(min_confidence)
@@ -115,13 +126,15 @@ def decode(model_dir, sources, rounds, min_confidence):
         if proc.returncode != 0:
             raise SystemExit(f"decode failed ({proc.returncode}):\n{proc.stderr[-3000:]}")
         decoded = out.read_text(encoding="utf-8")
+        timings = ([float(x) for x in timings_path.read_text().split()]
+                   if timings_path.exists() else [])
     peak_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     # ru_maxrss is KiB on Linux and bytes on macOS
     peak_mb = peak_kb / (1024 * 1024) if sys.platform == "darwin" else peak_kb / 1024
-    return decoded, elapsed, peak_mb
+    return decoded, elapsed, peak_mb, timings
 
 
-def score_de(decoded, limit=0):
+def score_de(decoded, limit=0, counts_path=""):
     gold_lines = [l for l in open(DE_SLICE, encoding="utf-8") if l.strip()]
     if limit:
         gold_lines = gold_lines[:limit]
@@ -130,9 +143,10 @@ def score_de(decoded, limit=0):
         sys_out.write_text(decoded, encoding="utf-8")
         gold_tsv = Path(td) / "gold.tsv"
         gold_tsv.write_text("".join(gold_lines), encoding="utf-8")
-        proc = subprocess.run(
-            [sys.executable, str(HERE / "gold_score.py"), str(gold_tsv), str(sys_out)],
-            text=True, capture_output=True)
+        cmd = [sys.executable, str(HERE / "gold_score.py"), str(gold_tsv), str(sys_out)]
+        if counts_path:
+            cmd += ["--counts", counts_path]
+        proc = subprocess.run(cmd, text=True, capture_output=True)
         if proc.returncode != 0:
             raise SystemExit(f"gold_score failed:\n{proc.stderr[-2000:]}")
         res = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -190,6 +204,11 @@ def main():
     ap.add_argument("--m2scorer", default="")
     ap.add_argument("--max", type=int, default=0)
     ap.add_argument("--json", default="")
+    ap.add_argument("--save-decoded", default="",
+                    help="write the decoded sentences here (one per line)")
+    ap.add_argument("--counts", default="",
+                    help="de only: write per-sentence [tp, fp, fn] counts "
+                         "for bootstrap_ci.py")
     ap.add_argument("--compare", default="",
                     help="frozen results JSON (results/grammar.json) to check against")
     ap.add_argument("--compare-row", default="",
@@ -205,8 +224,12 @@ def main():
         model_dir = fetch_model(repo, root / repo.split("/")[-1])
 
     sources = read_sources(args.lang, args)
-    decoded, elapsed, peak_mb = decode(model_dir, sources, args.rounds, args.min_confidence)
-    metrics = score_de(decoded, len(sources)) if args.lang == "de" else score_en(decoded, args)
+    decoded, elapsed, peak_mb, timings = decode(model_dir, sources, args.rounds,
+                                                args.min_confidence)
+    if args.save_decoded:
+        Path(args.save_decoded).write_text(decoded, encoding="utf-8")
+    metrics = (score_de(decoded, len(sources), args.counts)
+               if args.lang == "de" else score_en(decoded, args))
 
     if args.min_confidence == "serving":
         serving = json.loads((model_dir / "serving.json").read_text()) if (model_dir / "serving.json").exists() else {}
@@ -229,6 +252,8 @@ def main():
         "scorer": metrics["scorer"],
         "decode_seconds": round(elapsed, 1),
         "ms_per_sentence": round(1000 * elapsed / len(sources), 1),
+        "ms_per_sentence_p50": round(percentile(sorted(timings), 0.5), 1) if timings else None,
+        "ms_per_sentence_p95": round(percentile(sorted(timings), 0.95), 1) if timings else None,
         "peak_rss_mb": round(peak_mb, 1),
     }
     print(json.dumps(result, indent=1))

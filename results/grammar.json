@@ -8,7 +8,11 @@
   "de_serving is identical to de_gate because kotoshu/grammar-de serving.json ships min_confidence 0.0; the de slice carries one edit per sentence, so the 4-round decode equals the 1-round decode stated on the grammar models page.",
   "en slices: official CoNLL-14 test set (conll14_sources.txt, 1,312 sentences) and official-2014.combined.m2, scored with the official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2). Neither file is redistributed here.",
   "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
-  "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process."
+  "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process.",
+  "confidence intervals: paired sentence-level bootstrap over 10,000 resamples (seed 20260102, alpha 0.05, percentile interval), recomputed from per-sentence (tp, fp, fn) counts; results/ci-en.json and results/ci-de.json carry the full intervals and the paired en gate-minus-serving difference.",
+  "en per-sentence counts come from m2_type_attribution.py, which imports the official M2 scorer's own edit extraction and annotator selection; its corpus totals reproduce the official M2 scorer to four decimals (gate P 0.6630 R 0.4570 F0.5 0.6082; serving P 0.7069 R 0.4093 F0.5 0.6172). The official M2 scorer prints corpus totals only; note that its annotator choice is cumulative, so the per-sentence increments are the scorer's sequential decomposition. de counts come from gold_score.py --counts.",
+  "latency distribution: ms_per_sentence_p50 / ms_per_sentence_p95 are per-sentence decode wall times (excluding model load) from the 2027-01-02 re-decode of the frozen artifacts; the point estimates reproduced the frozen table within tolerance (en gate 171.5 vs 169.2 ms/sentence incl load, en serving 157.8 vs 157.6, de 62.8 vs 61.8).",
+  "error types: results/m2-types-en-gate.json and results/m2-types-en-serving.json give the official CoNLL-14 M2 error-type breakdown for the two English rows; the German strict span slice carries no M2 error-type labels."
  ],
  "rows": {
   "en_gate": {
@@ -23,9 +27,15 @@
    "precision": 0.663,
    "recall": 0.457,
    "f0.5": 0.6082,
+   "precision_ci": [0.6434, 0.6828],
+   "recall_ci": [0.436, 0.4778],
+   "f0.5_ci": [0.5899, 0.6264],
    "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
+   "error_types_ref": "results/m2-types-en-gate.json",
    "decode_seconds": 222.0,
    "ms_per_sentence": 169.2,
+   "ms_per_sentence_p50": 148.3,
+   "ms_per_sentence_p95": 354.1,
    "peak_rss_mb": 3255.9
   },
   "en_serving": {
@@ -40,9 +50,15 @@
    "precision": 0.7069,
    "recall": 0.4093,
    "f0.5": 0.6172,
+   "precision_ci": [0.6859, 0.7282],
+   "recall_ci": [0.3885, 0.4293],
+   "f0.5_ci": [0.5975, 0.6366],
    "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
+   "error_types_ref": "results/m2-types-en-serving.json",
    "decode_seconds": 206.7,
    "ms_per_sentence": 157.6,
+   "ms_per_sentence_p50": 142.9,
+   "ms_per_sentence_p95": 314.3,
    "peak_rss_mb": 3296.1
   },
   "de_gate": {
@@ -57,9 +73,15 @@
    "precision": 0.9686,
    "recall": 0.4748,
    "f0.5": 0.8018,
+   "precision_ci": [0.9554, 0.981],
+   "recall_ci": [0.4493, 0.5004],
+   "f0.5_ci": [0.7847, 0.8181],
    "scorer": "strict span scorer (gold_score.py)",
+   "error_types_ref": null,
    "decode_seconds": 92.6,
    "ms_per_sentence": 61.8,
+   "ms_per_sentence_p50": 54.0,
+   "ms_per_sentence_p95": 122.9,
    "peak_rss_mb": 1150.9
   },
   "de_serving": {
@@ -74,7 +96,11 @@
    "precision": 0.9686,
    "recall": 0.4748,
    "f0.5": 0.8018,
-   "scorer": "strict span scorer (gold_score.py)"
+   "precision_ci": [0.9554, 0.981],
+   "recall_ci": [0.4493, 0.5004],
+   "f0.5_ci": [0.7847, 0.8181],
+   "scorer": "strict span scorer (gold_score.py)",
+   "error_types_ref": null
   }
  }
 }

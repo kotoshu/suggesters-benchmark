@@ -1,0 +1,199 @@
+{
+ "precision": 0.7069,
+ "recall": 0.4093,
+ "f05": 0.6172,
+ "correct": 1112,
+ "proposed": 1573,
+ "gold": 2717,
+ "by_type": [
+  {
+   "type": "ArtOrDet",
+   "gold": 387,
+   "correct": 237,
+   "recall": 0.6124,
+   "share_of_misses": 0.0935
+  },
+  {
+   "type": "Mec",
+   "gold": 379,
+   "correct": 193,
+   "recall": 0.5092,
+   "share_of_misses": 0.1159
+  },
+  {
+   "type": "Wci",
+   "gold": 354,
+   "correct": 45,
+   "recall": 0.1271,
+   "share_of_misses": 0.1925
+  },
+  {
+   "type": "Prep",
+   "gold": 309,
+   "correct": 179,
+   "recall": 0.5793,
+   "share_of_misses": 0.081
+  },
+  {
+   "type": "Nn",
+   "gold": 218,
+   "correct": 106,
+   "recall": 0.4862,
+   "share_of_misses": 0.0698
+  },
+  {
+   "type": "Vt",
+   "gold": 132,
+   "correct": 45,
+   "recall": 0.3409,
+   "share_of_misses": 0.0542
+  },
+  {
+   "type": "Rloc-",
+   "gold": 132,
+   "correct": 37,
+   "recall": 0.2803,
+   "share_of_misses": 0.0592
+  },
+  {
+   "type": "SVA",
+   "gold": 121,
+   "correct": 69,
+   "recall": 0.5702,
+   "share_of_misses": 0.0324
+  },
+  {
+   "type": "Vform",
+   "gold": 116,
+   "correct": 40,
+   "recall": 0.3448,
+   "share_of_misses": 0.0474
+  },
+  {
+   "type": "Pref",
+   "gold": 101,
+   "correct": 30,
+   "recall": 0.297,
+   "share_of_misses": 0.0442
+  },
+  {
+   "type": "Wform",
+   "gold": 86,
+   "correct": 32,
+   "recall": 0.3721,
+   "share_of_misses": 0.0336
+  },
+  {
+   "type": "Trans",
+   "gold": 79,
+   "correct": 18,
+   "recall": 0.2278,
+   "share_of_misses": 0.038
+  },
+  {
+   "type": "Ssub",
+   "gold": 36,
+   "correct": 11,
+   "recall": 0.3056,
+   "share_of_misses": 0.0156
+  },
+  {
+   "type": "Vm",
+   "gold": 33,
+   "correct": 11,
+   "recall": 0.3333,
+   "share_of_misses": 0.0137
+  },
+  {
+   "type": "WOinc",
+   "gold": 33,
+   "correct": 4,
+   "recall": 0.1212,
+   "share_of_misses": 0.0181
+  },
+  {
+   "type": "Others",
+   "gold": 32,
+   "correct": 1,
+   "recall": 0.0312,
+   "share_of_misses": 0.0193
+  },
+  {
+   "type": "V0",
+   "gold": 32,
+   "correct": 11,
+   "recall": 0.3438,
+   "share_of_misses": 0.0131
+  },
+  {
+   "type": "Pform",
+   "gold": 27,
+   "correct": 16,
+   "recall": 0.5926,
+   "share_of_misses": 0.0069
+  },
+  {
+   "type": "Um",
+   "gold": 25,
+   "correct": 0,
+   "recall": 0.0,
+   "share_of_misses": 0.0156
+  },
+  {
+   "type": "Npos",
+   "gold": 22,
+   "correct": 6,
+   "recall": 0.2727,
+   "share_of_misses": 0.01
+  },
+  {
+   "type": "WOadv",
+   "gold": 19,
+   "correct": 7,
+   "recall": 0.3684,
+   "share_of_misses": 0.0075
+  },
+  {
+   "type": "Srun",
+   "gold": 17,
+   "correct": 8,
+   "recall": 0.4706,
+   "share_of_misses": 0.0056
+  },
+  {
+   "type": "Spar",
+   "gold": 11,
+   "correct": 3,
+   "recall": 0.2727,
+   "share_of_misses": 0.005
+  },
+  {
+   "type": "Wtone",
+   "gold": 8,
+   "correct": 2,
+   "recall": 0.25,
+   "share_of_misses": 0.0037
+  },
+  {
+   "type": "Sfrag",
+   "gold": 4,
+   "correct": 1,
+   "recall": 0.25,
+   "share_of_misses": 0.0019
+  },
+  {
+   "type": "Smod",
+   "gold": 3,
+   "correct": 0,
+   "recall": 0.0,
+   "share_of_misses": 0.0019
+  },
+  {
+   "type": "Wa",
+   "gold": 1,
+   "correct": 0,
+   "recall": 0.0,
+   "share_of_misses": 0.0006
+  }
+ ]
+}

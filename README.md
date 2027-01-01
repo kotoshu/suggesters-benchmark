@@ -115,7 +115,10 @@ kotoshu/models-fasttext-onnx TODO.compare/8.
 model from `https://huggingface.co/kotoshu/grammar-<lang>`, through the
 gem's serving path (`grammar_decode.rb`: `Kotoshu::Grammar::Tagger.from_dir`
 + `GectorDecoder`), and scores the output. Protocol per language is
-declared under `grammar:` in `lanes.yaml`.
+declared under `grammar:` in `lanes.yaml`. `bootstrap_ci.py` puts paired
+sentence-level confidence intervals on a row; `m2_type_attribution.py`
+gives the official M² error-type breakdown for English decoded output
+using the official scorer's own edit extraction.
 
 Requirements: Ruby, `gem install kotoshu onnxruntime` (kotoshu 1.0.24 or
 newer), Python 3 with `numpy` for the official M² scorer.
@@ -146,33 +149,48 @@ sentence pairs (`corrupted<TAB>clean`), one edit per sentence, from the
 project's German corruption pack over German Wikipedia text
 (CC BY-SA 4.0; the corruption labels are the project's own).
 
-### Results (2026-12-31)
+### Results (2026-12-31; intervals and latency distribution added 2027-01-02)
 
 Decoded from the shipped artifacts on an x86-64 CPU runner (HF Jobs
 `cpu-performance`, `ruby:3.4`, kotoshu 1.0.24 x86_64-linux platform gem,
-onnxruntime 0.11.9). Frozen numbers in `results/grammar.json`;
-`decode_seconds` and `peak_rss_mb` include model load.
+onnxruntime 0.11.9). Frozen numbers, intervals and the exact per-row JSON
+are in `results/grammar.json`; `decode_seconds` and `peak_rss_mb` include
+model load.
 
 **English — official CoNLL-14, official M² scorer, 1,312 sentences, 4 rounds**
 
-| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+| model | MIN_CONFIDENCE | P [95% CI] | R [95% CI] | F0.5 [95% CI] | ms/sentence incl load (p50 / p95) | peak RSS | artifact sha256 |
 |---|---|---|---|---|---|---|---|
-| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 | 3255.9 MB | `45c1b050…149c701` |
-| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 | 0.4093 | **0.6172** | 157.6 | 3296.1 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 [0.6434, 0.6828] | 0.4570 [0.4360, 0.4778] | **0.6082** [0.5899, 0.6264] | 169.2 (148.3 / 354.1) | 3255.9 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 [0.6859, 0.7282] | 0.4093 [0.3885, 0.4293] | **0.6172** [0.5975, 0.6366] | 157.6 (142.9 / 314.3) | 3296.1 MB | `45c1b050…149c701` |
 
 **German — strict span scorer, `data/grammar/de.heldout.tsv`, 1,500 pairs, 4 rounds**
 
-| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+| model | MIN_CONFIDENCE | P [95% CI] | R [95% CI] | F0.5 [95% CI] | ms/sentence incl load (p50 / p95) | peak RSS | artifact sha256 |
 |---|---|---|---|---|---|---|---|
-| `kotoshu/grammar-de` (gate = serving, 281,995,931 bytes) | 0.0 | 0.9686 | 0.4748 | **0.8018** | 61.8 | 1150.9 MB | `8427c45f…04699b` |
+| `kotoshu/grammar-de` (gate = serving, 281,995,931 bytes) | 0.0 | 0.9686 [0.9554, 0.9810] | 0.4748 [0.4493, 0.5004] | **0.8018** [0.7847, 0.8181] | 61.8 (54.0 / 122.9) | 1150.9 MB | `8427c45f…04699b` |
 
 The same numbers are stated on the grammar models page
 (`kotoshu.github.io/grammars`). `kotoshu/grammar-de` ships
 `min_confidence: 0.0` in `serving.json`, so its gate and serving rows
-coincide; the slice carries one edit per sentence, so the 4-round decode
-equals the 1-round decode the page states. Every run prints the artifact
-SHA-256 it measured, so a different artifact can never be mistaken for the
-pinned one.
+coincide; the slice carries one edit per sentence (1,430 substitution
+edits; 70 clean sentences), so the 4-round decode equals the 1-round decode
+the page states. Every run prints the artifact SHA-256 it measured, so a
+different artifact can never be mistaken for the pinned one. `p50 / p95`
+are per-sentence decode wall times excluding model load, from the same
+decode run (`grammar_decode.rb` `TIMINGS_OUT` via `grammar_bench.py`); on
+the 2027-01-02 re-decode the point estimates reproduced the frozen table
+within tolerance.
+
+**English M² error types** (gate / serving; full tables in
+`results/m2-types-en-{gate,serving}.json`): `Wci` is the largest miss
+bucket (20.3% / 19.2% of misses; recall 0.157 / 0.127), then `Mec` (11.1% /
+11.6%), `ArtOrDet` (9.0% / 9.3%) and `Prep` (7.6% / 8.1%). Recall is
+highest on `Pform` (0.731), `ArtOrDet` (0.659) and `Prep` (0.642) at the
+gate. The German slice has no M² error-type labels. `m2_type_attribution.py`
+produces the breakdown with the official M² scorer's own edit extraction
+and annotator selection; its corpus totals reproduce the official scorer
+exactly.
 
 ### Confidence intervals and paired comparisons (#518)
 
@@ -199,24 +217,39 @@ python3 bootstrap_ci.py --gold data/grammar/de.heldout.tsv \
 python3 bootstrap_ci.py --counts-a counts-a.json --counts-b counts-b.json
 ```
 
-The point estimates reproduce `gold_score.py` to the digit (a test pins
-it). The official M² scorer prints corpus-level counts only, so the
-per-sentence path is the strict span scorer; `gold_score.py --counts`
-writes the counts `bootstrap_ci.py` reads. `python3 -m unittest discover
--s tests` runs the scorer and bootstrap tests (the `tests` workflow runs
-the same command on every push and pull request).
+English per-sentence counts come from `m2_type_attribution.py --counts`,
+which imports the official M² scorer's edit extraction and annotator
+selection and records the per-sentence increments of its sequential pass;
+the totals reproduce the official scorer to four decimals. The official M²
+scorer itself prints corpus-level totals only, and its annotator choice is
+cumulative, so these increments are the scorer's sequential decomposition.
+`gold_score.py --counts` writes the strict-span counts.
+
+Measured intervals are in `results/ci-en.json` and `results/ci-de.json`.
+English gate − serving on the same 1,312 sentences: F0.5 −0.0090
+[−0.0184, 0.0005], p = 0.060; precision −0.0439 [−0.0562, −0.0320],
+p < 0.001; recall +0.0478 [0.0390, 0.0571], p < 0.001 — the 0.8 floor
+changes the operating point toward precision, and the F0.5 difference is
+not resolved at 95%. The point estimates reproduce `gold_score.py` to the
+digit (a test pins it). `python3 -m unittest discover -s tests` runs the
+scorer and bootstrap tests (the `tests` workflow runs the same command on
+every push and pull request).
 
 [LEADERBOARD.md](LEADERBOARD.md) carries the on-device grammar-correction
-leaderboard built on this lane: the measured rows above, the published
-reference rows (attributed, not on-device), the boundary of the claim, and
-how to submit a row.
+leaderboard built on this lane: the measured rows with 95% intervals,
+latency distributions and peak RSS, the full M² error-type tables, the
+published reference rows (attributed, not on-device), the boundary of the
+claim, and the submission route (`submissions/`, template and review
+checklist) for outside systems.
 
 [paper/kotoshu-2027-technical-report.md](paper/kotoshu-2027-technical-report.md)
 is the system and methodology technical report: the serving-path
-measurement law, the English ladder and the published comparison, the
-multilingual calibration sweep, the negative results (real-word ladder,
-FCE candidate, quantization), provenance, and the boundary of the
-on-device claim.
+measurement law, confidence intervals and M² error-type attribution, the
+English ladder and the published comparison, the multilingual calibration
+sweep, the negative results (real-word ladder, FCE candidate,
+quantization), provenance, and the boundary of the on-device claim. The
+BEA 2027 call for papers was not published as of 2027-01-02; the paper is
+not submitted.
 
 ## License
 

@@ -1,0 +1,59 @@
+{
+ "method": "paired sentence-level bootstrap, percentile interval",
+ "replicates": 10000,
+ "seed": 20260102,
+ "alpha": 0.05,
+ "sentences": 1500,
+ "metrics": [
+  "precision",
+  "recall",
+  "f0.5"
+ ],
+ "systems": {
+  "a": {
+   "label": "grammar-de",
+   "sentences": 1500,
+   "precision": 0.9686,
+   "recall": 0.4748,
+   "f0.5": 0.8018,
+   "precision_ci": [
+    0.9554,
+    0.981
+   ],
+   "recall_ci": [
+    0.4493,
+    0.5004
+   ],
+   "f0.5_ci": [
+    0.7847,
+    0.8181
+   ],
+   "bootstrap": {
+    "precision": {
+     "ci": [
+      0.9554,
+      0.981
+     ],
+     "bootstrap_mean": 0.9687,
+     "bootstrap_sd": 0.0064
+    },
+    "recall": {
+     "ci": [
+      0.4493,
+      0.5004
+     ],
+     "bootstrap_mean": 0.4748,
+     "bootstrap_sd": 0.0131
+    },
+    "f0.5": {
+     "ci": [
+      0.7847,
+      0.8181
+     ],
+     "bootstrap_mean": 0.8017,
+     "bootstrap_sd": 0.0084
+    }
+   }
+  }
+ }
+}
