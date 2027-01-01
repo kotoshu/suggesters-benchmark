@@ -29,6 +29,31 @@ numbers and the exact per-row JSON are in `results/grammar.json`.
 The German slice carries one edit per sentence, so the 4-round decode equals
 the 1-round decode stated on the kotoshu grammar models page.
 
+Known-failures cards for each measured row: [en_gate](cards/en_gate.md),
+[en_serving](cards/en_serving.md), [de_gate](cards/de_gate.md),
+[de_serving](cards/de_serving.md); index and generation notes in
+[cards/README.md](cards/README.md). Each card carries the measured row, the
+per-error-type table when attribution is available, and an honest placeholder
+where it is not yet computed; `known_failures.py --check` keeps them in sync
+with `results/grammar.json`.
+
+## Per-release rows and CI
+
+Rows in `results/grammar.json` are one measured artifact/slice protocol each
+(artifact sha256, bytes, slice, sentences, rounds, min_confidence, scorer,
+P/R/F0.5, timing/RSS). A row may carry an optional `ci` block
+(`f0.5_ci`, optional `precision_ci` / `recall_ci`, `replicates`, `seed`,
+optional `alpha` / `method`), filled by `bootstrap_ci.py` from the row's
+per-sentence counts; the schema is stated in the `notes` of
+`results/grammar.json` and the README. `check_grammar.py` compares a fresh row
+with the frozen row (protocol/artifact fields exactly, point estimates within
+`--tolerance`, and the `ci` block when the frozen row carries one). A pull
+request that changes or removes an existing frozen row must also add a
+`notes` entry naming that row, or `check_frozen_changes.py` in the tests
+workflow fails it. On a grammar model release or artifact change, record the
+re-measured row and CI block; `benchmark.yml` runs the German gate row and
+checks it this way.
+
 ## Published reference rows (not on-device)
 
 These are published CoNLL-2014 F0.5 numbers for systems of other classes.
@@ -63,6 +88,9 @@ comparable to a public leaderboard (see kotoshu.github.io/grammars).
    scorer (`--conll14-dir`, `--m2scorer`).
 
 2. Open a pull request that adds `my-row.json` under `submissions/` and a
-   row to the measured table. The pull request is checked by the same
-   harness in CI (`benchmark.yml`); rows are merged when the numbers
-   reproduce.
+   row to the measured table. When the row has a `ci` block (see
+   [README.md](README.md), "Per-release benchmark rows and CI"), include it;
+   any change to an existing row in `results/grammar.json` also needs a
+   `notes` entry naming the row. The pull request is checked by the same
+   harness in CI (`benchmark.yml`, `check_grammar.py`,
+   `check_frozen_changes.py`); rows are merged when the numbers reproduce.

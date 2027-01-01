@@ -11,13 +11,18 @@ reflects that the systems were measured on identical sentences.
 
 Inputs are either a gold TSV plus decoded system files (scored with
 gold_score.py's strict span scorer), or per-sentence counts written by
-`gold_score.py --counts COUNTS.json`:
+`gold_score.py --counts COUNTS.json` (strict span) or
+`m2_type_attribution.py --counts COUNTS.json` (official M2 matching):
 
     python3 bootstrap_ci.py --gold data/grammar/de.heldout.tsv \\
         --system-a decoded-a.txt --system-b decoded-b.txt \\
         --label-a current --label-b candidate --out ci.json
 
     python3 bootstrap_ci.py --counts-a counts-a.json --counts-b counts-b.json
+
+    # attach the system-A ci block to a benchmark row JSON (#518)
+    python3 bootstrap_ci.py --counts-a counts-a.json \\
+        --row-json row.json --row-out row-with-ci.json
 
 The point estimates reproduce gold_score.py to the digit; the interval
 is the bootstrap percentile interval over --replicates resamples
@@ -166,6 +171,26 @@ def system_summary(counts, draws, alpha, label):
     }
 
 
+def ci_block_from_bootstrap(result):
+    """Build the row 'ci' block from a bootstrap_ci.py result JSON (#518).
+
+    The block attaches to one measured row (system A) in
+    results/grammar.json; check_grammar.py compares it when the frozen row
+    carries one.
+    """
+    system = result["systems"]["a"]
+    return {
+        "f0.5_ci": list(system["f0.5_ci"]),
+        "precision_ci": list(system["precision_ci"]),
+        "recall_ci": list(system["recall_ci"]),
+        "replicates": result["replicates"],
+        "seed": result["seed"],
+        "alpha": result.get("alpha", 0.05),
+        "method": result.get("method",
+                             "paired sentence-level bootstrap, percentile interval"),
+    }
+
+
 def load_counts(path):
     data = json.loads(Path(path).read_text())
     counts = data.get("per_sentence") if isinstance(data, dict) else None
@@ -194,7 +219,14 @@ def main():
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
     ap.add_argument("--alpha", type=float, default=0.05)
     ap.add_argument("--out", default="", help="write the result JSON here")
+    ap.add_argument("--row-json", default="",
+                    help="existing row JSON to attach the ci block to (single system A)")
+    ap.add_argument("--row-out", default="",
+                    help="write the row JSON with its ci block here (with --row-json)")
     a = ap.parse_args()
+
+    if bool(a.row_json) != bool(a.row_out):
+        raise SystemExit("--row-json and --row-out must be given together")
 
     if a.counts_a:
         counts_a = load_counts(a.counts_a)
@@ -240,6 +272,14 @@ def main():
     print(text)
     if a.out:
         Path(a.out).write_text(text + "\n", encoding="utf-8")
+    if a.row_json:
+        if counts_b is not None:
+            raise SystemExit("--row-json attaches system A's ci block; "
+                             "do not pass a second system")
+        row = json.loads(Path(a.row_json).read_text(encoding="utf-8"))
+        row["ci"] = ci_block_from_bootstrap(result)
+        Path(a.row_out).write_text(json.dumps(row, indent=1) + "\n",
+                                   encoding="utf-8")
 
 
 if __name__ == "__main__":

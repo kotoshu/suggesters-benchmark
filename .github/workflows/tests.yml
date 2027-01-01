@@ -1,7 +1,8 @@
 name: tests
 
-# Fast pure-Python checks for the scorer and the paired-bootstrap
-# harness (#518); the benchmark rows themselves run in benchmark.yml.
+# Fast pure-Python checks for the scorer, paired-bootstrap, M2 type
+# attribution, known-failures cards and frozen-row protocol notes (#518);
+# the benchmark rows themselves run in benchmark.yml.
 
 on:
   push:
@@ -14,8 +15,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run the scorer and bootstrap tests
+      - name: Check frozen rows against protocol notes
+        if: github.event_name == 'pull_request'
+        run: python3 check_frozen_changes.py --base-ref origin/${{ github.base_ref }}
+      - name: Run the scorer, bootstrap, attribution, card and row-check tests
         run: python3 -m unittest discover -s tests -v

@@ -8,7 +8,8 @@
   "de_serving is identical to de_gate because kotoshu/grammar-de serving.json ships min_confidence 0.0; the de slice carries one edit per sentence, so the 4-round decode equals the 1-round decode stated on the grammar models page.",
   "en slices: official CoNLL-14 test set (conll14_sources.txt, 1,312 sentences) and official-2014.combined.m2, scored with the official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2). Neither file is redistributed here.",
   "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
-  "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process."
+  "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process.",
+  "Optional per-row CI block (#518): a row may carry \"ci\": {\"f0.5_ci\": [lo, hi], \"precision_ci\": [lo, hi], \"recall_ci\": [lo, hi], \"replicates\": 10000, \"seed\": 20260102, \"alpha\": 0.05, \"method\": \"paired sentence-level bootstrap, percentile interval\"}. f0.5_ci, replicates and seed are required in a ci block; precision_ci, recall_ci, alpha and method are optional. Bounds are 95% percentile intervals computed by bootstrap_ci.py over per-sentence counts of the row's decode (gold_score.py --counts for de; m2_type_attribution.py --counts for en). check_grammar.py compares a fresh row with the frozen row including the ci block when the frozen row carries one; check_frozen_changes.py requires a new notes entry naming a row whenever an existing row changes."
  ],
  "rows": {
   "en_gate": {
