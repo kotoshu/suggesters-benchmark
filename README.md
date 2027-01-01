@@ -109,6 +109,62 @@ kotoshu leads en/de/pt/ru; Hunspell's morphology leads es/fr — the
 context-bound frontier, quantified per language in
 kotoshu/models-fasttext-onnx TODO.compare/8.
 
+## Ranking experiments (#532, 2027-01-02)
+
+Three suggestion-ranking changes from `kotoshu/kotoshu#532` were measured
+on the public English splits before adoption; full JSON in
+`results/ranking-532.json`. Environment: HF Jobs `cpu-performance`
+(x86-64), `ruby:3.4`. Phonetics and personalization arms ran the
+`feat/ranking-personal` branch; typo-retrieval arms ran the published
+kotoshu 1.0.24 x86_64-linux gem + onnxruntime 0.11.9 (identical ranking
+code), plus a branch-default arm on our branch with the installed native
+extension. Splits are the first N pairs of
+`en.suggest-{nonword,realword}.json` from kotoshu/models-fasttext-onnx
+main.
+
+### Phonetic key: Soundex vs Metaphone (`--max 1000`, n=1000/class)
+
+| phonetic key | nonword top-1/3/5 | realword top-1/3/5 |
+|---|---|---|
+| Soundex (default) | 0.9010 / 0.9530 / 0.9600 | 0.1430 / 0.1610 / 0.1660 |
+| Metaphone (`KOTOSHU_PHONETIC_ALGORITHM=metaphone`) | 0.9010 / 0.9530 / 0.9600 | 0.1430 / 0.1610 / 0.1660 |
+
+Verdict: **null** — the phonetic tail does not change the final top-k
+slate on this benchmark. Soundex stays the default; the original
+Metaphone-class encoder (English + German rules, unit-tested against
+reference pairs) ships behind the opt-in switch.
+
+### Typo retrieval: off vs on (`--max 300`, n=300/class)
+
+| arm | nonword top-1/3/5 | realword top-1/3/5 |
+|---|---|---|
+| off (published 1.0.24 default) | 0.9467 / 0.9767 / 0.9800 | 0.2267 / 0.2467 / 0.2467 |
+| on (`KOTOSHU_TYPO_RETRIEVAL=1`) | 0.9467 / 0.9767 / 0.9800 | 0.3467 / 0.5267 / 0.6467 |
+| branch default (env unset, en promoted) | 0.9467 / 0.9767 / 0.9800 | 0.3467 / 0.5267 / 0.6467 |
+
+Verdict: **adopted for English default** — realword top-1/3/5 improves
+by +12.0 / +28.0 / +40.0 points with nonword unchanged, and the branch
+default reproduces the on-arm numbers exactly. Other languages stay
+opt-in; without the native engine or `setup --typo` artifacts the layer
+is a byte-identical passthrough.
+
+### Local personalization (synthetic user-edit log, n=200/class)
+
+For each pair the base slate is queried, the correction is accepted once
+for that exact typo (or recorded as a personal word) and the query is
+repeated. Synthetic by construction: it models a user repeating a typo
+they already accepted; no real user data is involved.
+
+| class | n | baseline top-1/3/5 | after accept-once top-1/3/5 | after personal word top-1/3/5 | rerankable top-1 misses fixed |
+|---|---|---|---|---|---|
+| nonword | 200 | 0.9550 / 0.9850 / 0.9900 | 1.0000 / 1.0000 / 1.0000 | 0.9950 / 0.9950 / 0.9950 | 9 / 9 |
+| realword | 200 | 0.2650 / 0.2850 / 0.2850 | 0.2950 / 0.2950 / 0.2950 | 0.2850 / 0.2850 / 0.2850 | 6 / 6 |
+
+Verdict: **opt-in learner** — no pair worsened; the learner is off by
+default and never sends data off the machine. The 141/200 real-word
+pairs whose typo is a correctly spelled word have an empty base slate
+and remain untouched.
+
 ## Grammar correction lane
 
 `grammar_bench.py` decodes a pinned input slice with a published grammar

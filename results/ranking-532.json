@@ -1,0 +1,184 @@
+{
+ "spec": "kotoshu.ranking-experiments/v1",
+ "issue": "kotoshu/kotoshu#532",
+ "measured": "2027-01-02",
+ "environment": "HF Jobs cpu-performance (x86-64), ruby:3.4. Phonetics and personalization arms: branch feat/ranking-personal @0a3a249 (based on main @97611d8). Typo-retrieval arms: published kotoshu 1.0.24 x86_64-linux + onnxruntime 0.11.9; branch-default arm: branch @78ad623 with the installed native extension.",
+ "splits": "first N pairs of eval/realword/en.suggest-{nonword,realword}.json from kotoshu/models-fasttext-onnx main",
+ "arms": {
+  "phonetic_soundex": {
+   "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 1000 --only kotoshu",
+   "env": "KOTOSHU_PHONETIC_ALGORITHM unset (default soundex)",
+   "elapsed_seconds": 1154.7,
+   "result": {
+    "nonword": {
+     "top1": 0.901,
+     "top3": 0.953,
+     "top5": 0.96,
+     "n": 1000
+    },
+    "realword": {
+     "top1": 0.143,
+     "top3": 0.161,
+     "top5": 0.166,
+     "n": 1000
+    }
+   }
+  },
+  "phonetic_metaphone": {
+   "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 1000 --only kotoshu",
+   "env": "KOTOSHU_PHONETIC_ALGORITHM=metaphone",
+   "elapsed_seconds": 1144.4,
+   "result": {
+    "nonword": {
+     "top1": 0.901,
+     "top3": 0.953,
+     "top5": 0.96,
+     "n": 1000
+    },
+    "realword": {
+     "top1": 0.143,
+     "top3": 0.161,
+     "top5": 0.166,
+     "n": 1000
+    }
+   }
+  },
+  "typo_retrieval_off": {
+   "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 300 --only kotoshu",
+   "env": "KOTOSHU_TYPO_RETRIEVAL unset (off in 1.0.24)",
+   "elapsed_seconds": 379.7,
+   "result": {
+    "nonword": {
+     "top1": 0.9467,
+     "top3": 0.9767,
+     "top5": 0.98,
+     "n": 300
+    },
+    "realword": {
+     "top1": 0.2267,
+     "top3": 0.2467,
+     "top5": 0.2467,
+     "n": 300
+    }
+   }
+  },
+  "typo_retrieval_on": {
+   "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 300 --only kotoshu",
+   "env": "KOTOSHU_TYPO_RETRIEVAL=1 (published gem)",
+   "elapsed_seconds": 382.9,
+   "result": {
+    "nonword": {
+     "top1": 0.9467,
+     "top3": 0.9767,
+     "top5": 0.98,
+     "n": 300
+    },
+    "realword": {
+     "top1": 0.3467,
+     "top3": 0.5267,
+     "top5": 0.6467,
+     "n": 300
+    }
+   }
+  },
+  "typo_retrieval_branch_default": {
+   "command": "python3 benchmark.py --lanes lanes.yaml --lang en --max 300 --only kotoshu",
+   "env": "branch code with installed native extension, environment unset (en promoted default)",
+   "elapsed_seconds": 388.4,
+   "result": {
+    "nonword": {
+     "top1": 0.9467,
+     "top3": 0.9767,
+     "top5": 0.98,
+     "n": 300
+    },
+    "realword": {
+     "top1": 0.3467,
+     "top3": 0.5267,
+     "top5": 0.6467,
+     "n": 300
+    }
+   }
+  },
+  "personalization_synthetic": {
+   "command": "ruby scripts/bench_personalization.rb --max 200",
+   "elapsed_seconds": 277.0,
+   "result": {
+    "spec": "kotoshu.personalization-benchmark/v1",
+    "language": "en",
+    "kind": "synthetic user-edit log (accept-once / personal-word signals)",
+    "max_suggestions": 10,
+    "half_life_days": 30.0,
+    "classes": {
+     "nonword": {
+      "n": 200,
+      "baseline": {
+       "top1": 0.955,
+       "top3": 0.985,
+       "top5": 0.99
+      },
+      "after_accept": {
+       "top1": 1.0,
+       "top3": 1.0,
+       "top5": 1.0
+      },
+      "after_personal_word": {
+       "top1": 0.995,
+       "top3": 0.995,
+       "top5": 0.995
+      },
+      "improved_top1": 9,
+      "worsened_top1": 0,
+      "baseline_nonempty": 200,
+      "top1_misses": 9,
+      "top1_misses_rerankable": 9,
+      "top1_misses_fixed": 9,
+      "personal_word_calls": 8,
+      "personal_word_fixed": 8,
+      "second_queries": 9,
+      "delta_top1": 0.045,
+      "delta_top3": 0.015,
+      "delta_top5": 0.01,
+      "personal_word_delta_top1": 0.04
+     },
+     "realword": {
+      "n": 200,
+      "baseline": {
+       "top1": 0.265,
+       "top3": 0.285,
+       "top5": 0.285
+      },
+      "after_accept": {
+       "top1": 0.295,
+       "top3": 0.295,
+       "top5": 0.295
+      },
+      "after_personal_word": {
+       "top1": 0.285,
+       "top3": 0.285,
+       "top5": 0.285
+      },
+      "improved_top1": 6,
+      "worsened_top1": 0,
+      "baseline_nonempty": 59,
+      "top1_misses": 147,
+      "top1_misses_rerankable": 6,
+      "top1_misses_fixed": 6,
+      "personal_word_calls": 4,
+      "personal_word_fixed": 4,
+      "second_queries": 147,
+      "delta_top1": 0.03,
+      "delta_top3": 0.01,
+      "delta_top5": 0.01,
+      "personal_word_delta_top1": 0.02
+     }
+    }
+   }
+  }
+ },
+ "verdicts": {
+  "phonetic": "null: Soundex and Metaphone produced identical top-1/3/5 on both classes (n=1000 each); Soundex stays the default, Metaphone ships behind KOTOSHU_PHONETIC_ALGORITHM=metaphone.",
+  "typo_retrieval": "adopted for English default: nonword unchanged, realword +12.0/+28.0/+40.0 pp top-1/3/5; the branch default reproduces the on-arm exactly. Other languages remain opt-in.",
+  "personalization": "opt-in local learner: synthetic accept-once top-1 +4.5 pp (nonword) and +3.0 pp (realword), personal-word boost +4.0 pp and +2.0 pp, 0 pairs worsened; off by default."
+ }
+}
