@@ -122,5 +122,90 @@ class GrammarBenchCiTest(unittest.TestCase):
             self.assertIn(flag, proc.stdout)
 
 
+class CommittedMeasuredRowsTest(unittest.TestCase):
+    """The frozen rows carry measured CI blocks backed by committed counts."""
+
+    COUNTS_FOR_ROW = {
+        "en_gate": "en_gate.json",
+        "en_serving": "en_serving.json",
+        "de_gate": "de_gate.json",
+        "de_serving": "de_serving.json",
+    }
+
+    def test_every_frozen_row_has_a_valid_ci_block(self):
+        for row_key, row in FROZEN["rows"].items():
+            self.assertIn("ci", row, row_key)
+            self.assertEqual(check_grammar.validate_ci(row["ci"]), [], row_key)
+            self.assertEqual(row["ci"]["replicates"], 10000, row_key)
+            self.assertEqual(row["ci"]["seed"], 20260102, row_key)
+            for bound_key, point_key in (("precision_ci", "precision"),
+                                         ("recall_ci", "recall"),
+                                         ("f0.5_ci", "f0.5")):
+                lo, hi = row["ci"][bound_key]
+                self.assertLessEqual(lo, row[point_key], (row_key, bound_key))
+                self.assertGreaterEqual(hi, row[point_key], (row_key, bound_key))
+
+    def test_committed_counts_reproduce_frozen_point_estimates(self):
+        for row_key, fname in self.COUNTS_FOR_ROW.items():
+            data = json.loads(
+                (ROOT / "results/counts" / fname).read_text(encoding="utf-8"))
+            row = FROZEN["rows"][row_key]
+            self.assertEqual(data["sentences"], row["sentences"], row_key)
+            self.assertEqual(len(data["per_sentence"]), row["sentences"], row_key)
+            p, r, f = bootstrap_ci.aggregate(data["per_sentence"])
+            self.assertEqual(round(p, 4), round(row["precision"], 4), row_key)
+            self.assertEqual(round(r, 4), round(row["recall"], 4), row_key)
+            self.assertEqual(round(f, 4), round(row["f0.5"], 4), row_key)
+
+    def test_attribution_files_reproduce_row_metrics(self):
+        for row_key in ("en_gate", "en_serving"):
+            attr = json.loads(
+                (ROOT / "results/attribution" / f"{row_key}.json").read_text(
+                    encoding="utf-8"))
+            row = FROZEN["rows"][row_key]
+            self.assertEqual(attr["schema"], "kotoshu.m2-type-attribution/v1")
+            self.assertEqual(attr["method"], "official-m2scorer")
+            self.assertTrue(attr["exact_official_matching"])
+            self.assertEqual(attr["max_unchanged_words"], 2)
+            for key in ("precision", "recall", "f0.5"):
+                self.assertEqual(round(attr[key], 4), round(row[key], 4),
+                                 (row_key, key))
+            self.assertEqual(sum(t["matched"] for t in attr["by_type"]),
+                             attr["correct"])
+            self.assertEqual(
+                sum(t["proposed"] for t in attr["by_type"])
+                + attr["untagged_false_positives"], attr["proposed"])
+            self.assertEqual(sum(t["gold"] for t in attr["by_type"]),
+                             attr["gold"])
+            self.assertIn("ArtOrDet", {t["type"] for t in attr["by_type"]})
+
+    def test_committed_counts_reproduce_frozen_ci(self):
+        # Replaying the bootstrap from the committed counts with the recorded
+        # seed and replicates reproduces the frozen ci block to the digit.
+        data = json.loads(
+            (ROOT / "results/counts/de_gate.json").read_text(encoding="utf-8"))
+        draws, _, _ = bootstrap_ci.bootstrap_counts(
+            data["per_sentence"], replicates=10000, seed=20260102)
+        summary = bootstrap_ci.summarize(draws, 0.05)
+        ci = FROZEN["rows"]["de_gate"]["ci"]
+        self.assertEqual(ci["f0.5_ci"], summary["f0.5"]["ci"])
+        self.assertEqual(ci["precision_ci"], summary["precision"]["ci"])
+        self.assertEqual(ci["recall_ci"], summary["recall"]["ci"])
+
+    def test_paired_ci_file(self):
+        paired = json.loads(
+            (ROOT / "results/ci/en_gate_vs_serving.json").read_text(
+                encoding="utf-8"))
+        self.assertEqual(paired["difference"]["definition"], "a - b")
+        gate = FROZEN["rows"]["en_gate"]["f0.5"]
+        serving = FROZEN["rows"]["en_serving"]["f0.5"]
+        estimate = paired["difference"]["f0.5"]["estimate"]
+        self.assertAlmostEqual(estimate, gate - serving, delta=0.0002)
+        lo, hi = paired["difference"]["f0.5"]["ci"]
+        self.assertLessEqual(lo, hi)
+        self.assertGreaterEqual(paired["difference"]["f0.5"]["p_value"], 0.0)
+        self.assertLessEqual(paired["difference"]["f0.5"]["p_value"], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

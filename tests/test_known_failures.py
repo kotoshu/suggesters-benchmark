@@ -140,6 +140,7 @@ class CardGenerationTest(unittest.TestCase):
         self.assertIn("| `ArtOrDet` | 1 | 0 | 1 | 1 | 0.0000 | 0.0000 | 0.0000 | 1.0000 |", card)
         self.assertIn("| `SVA` | 2 | 2 | 0 | 2 | 1.0000 | 1.0000 | 1.0000 | 0.0000 |", card)
         self.assertIn("Untagged false positives: 1", card)
+        self.assertIn("Largest shares of missed gold edits: `ArtOrDet` 100.0%", card)
         self.assertIn("`a` -> `the`", card)
         self.assertNotIn("Not yet computed for this row", card)
 

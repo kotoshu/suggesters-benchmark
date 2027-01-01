@@ -164,6 +164,20 @@ def render_attribution(row_key, attribution, examples, max_examples):
         "unmatched system edit to the gold edit type with the same span, else an "
         "overlapping span. A type with no proposed edits reports precision 1.0 "
         "(m2scorer `comp_p` convention).",
+    ]
+    by_type = attribution.get("by_type", [])
+    top_misses = sorted(
+        (item for item in by_type if item.get("share_of_misses", 0) > 0),
+        key=lambda item: (-item.get("share_of_misses", 0), item.get("type", "")))[:5]
+    if top_misses:
+        lines += [
+            "",
+            "Largest shares of missed gold edits: "
+            + ", ".join(f"`{t.get('type')}` {100 * t.get('share_of_misses', 0):.1f}%"
+                        for t in top_misses)
+            + ".",
+        ]
+    lines += [
         "",
         "### Examples of missed gold edits",
         "",
