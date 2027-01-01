@@ -112,7 +112,7 @@ kotoshu/models-fasttext-onnx TODO.compare/8.
 ## Ranking experiments (#532, 2027-01-02)
 
 Three suggestion-ranking changes from `kotoshu/kotoshu#532` were measured
-on the public English splits before adoption; full JSON in
+on the public English splits before the adoption decision; full JSON in
 `results/ranking-532.json`. Environment: HF Jobs `cpu-performance`
 (x86-64), `ruby:3.4`. Phonetics and personalization arms ran the
 `feat/ranking-personal` branch; typo-retrieval arms ran the published
@@ -138,15 +138,19 @@ reference pairs) ships behind the opt-in switch.
 
 | arm | nonword top-1/3/5 | realword top-1/3/5 |
 |---|---|---|
-| off (published 1.0.24 default) | 0.9467 / 0.9767 / 0.9800 | 0.2267 / 0.2467 / 0.2467 |
+| off (shipped default, before and after this evaluation) | 0.9467 / 0.9767 / 0.9800 | 0.2267 / 0.2467 / 0.2467 |
 | on (`KOTOSHU_TYPO_RETRIEVAL=1`) | 0.9467 / 0.9767 / 0.9800 | 0.3467 / 0.5267 / 0.6467 |
-| branch default (env unset, en promoted) | 0.9467 / 0.9767 / 0.9800 | 0.3467 / 0.5267 / 0.6467 |
+| promotion candidate (branch default with en promoted; reverted) | 0.9467 / 0.9767 / 0.9800 | 0.3467 / 0.5267 / 0.6467 |
 
-Verdict: **adopted for English default** — realword top-1/3/5 improves
-by +12.0 / +28.0 / +40.0 points with nonword unchanged, and the branch
-default reproduces the on-arm numbers exactly. Other languages stay
-opt-in; without the native engine or `setup --typo` artifacts the layer
-is a byte-identical passthrough.
+Verdict: **measured gain, not promoted** — with the layer on, realword
+top-1/3/5 improves by +12.0 / +28.0 / +40.0 points with nonword unchanged
+on this prefix, and the promotion candidate reproduces the on-arm numbers
+exactly. Promoting it to the English default was reverted: with the typo
+artifacts cached, the native-suite gate showed `suggest` answering
+correctly spelled words and emitting out-of-dictionary tier candidates
+(e.g. `definately` -> `definatly`), breaking the dictionary-grounding and
+empty-slate contract checks. No default changed; the layer stays opt-in
+(`KOTOSHU_TYPO_RETRIEVAL`) in every language.
 
 ### Local personalization (synthetic user-edit log, n=200/class)
 
