@@ -11,7 +11,12 @@ otherwise the documented `builtin-difflib-approx` fallback),
 `exact_official_matching`, corpus `precision` / `recall` / `f0.5` /
 `correct` / `proposed` / `gold`, `untagged_false_positives`, and `by_type`
 rows with `type`, `gold`, `matched`, `missed`, `proposed`, `precision`,
-`recall`, `f0.5` and `share_of_misses`. The German slice has no error-type
+`recall`, `f0.5` and `share_of_misses`.
+
+Committed files: `en_gate.json` and `en_serving.json`, measured 2027-01-02 on
+HF Jobs `cpu-performance` from a fresh decode of `kotoshu/grammar-en`
+(official m2scorer matching, `--max_unchanged_words 2`; the corpus P/R/F0.5
+reproduce the frozen rows to the digit). The German slice has no error-type
 labels, so there is no attribution file for the German rows.
 
 Do not commit text from the CoNLL-14 test set or m2scorer here: the official

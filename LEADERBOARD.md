@@ -32,27 +32,49 @@ the 1-round decode stated on the kotoshu grammar models page.
 Known-failures cards for each measured row: [en_gate](cards/en_gate.md),
 [en_serving](cards/en_serving.md), [de_gate](cards/de_gate.md),
 [de_serving](cards/de_serving.md); index and generation notes in
-[cards/README.md](cards/README.md). Each card carries the measured row, the
-per-error-type table when attribution is available, and an honest placeholder
-where it is not yet computed; `known_failures.py --check` keeps them in sync
-with `results/grammar.json`.
+[cards/README.md](cards/README.md). The English cards carry the measured
+per-error-type table (official M² matching); the German cards record that the
+slice has no error-type labels and show short gold pairs. `known_failures.py
+--check` keeps them in sync with `results/grammar.json`.
+
+### 95% confidence intervals
+
+Computed 2027-01-02 with `bootstrap_ci.py` (10,000 sentence-level bootstrap
+replicates, seed 20260102, percentile interval) from the per-sentence counts
+of a fresh decode on the same runner; the fresh rows reproduce the artifact
+sha256 and point estimates above to the digit. The counts are committed in
+`results/counts/`, and the `ci` blocks are in `results/grammar.json`.
+
+| row | P | P 95% CI | R | R 95% CI | F0.5 | F0.5 95% CI |
+|---|---|---|---|---|---|---|
+| en_gate | 0.6630 | [0.6434, 0.6828] | 0.4570 | [0.4360, 0.4778] | 0.6082 | [0.5899, 0.6264] |
+| en_serving | 0.7069 | [0.6859, 0.7282] | 0.4093 | [0.3885, 0.4293] | 0.6172 | [0.5975, 0.6366] |
+| de_gate (= de_serving) | 0.9686 | [0.9554, 0.9810] | 0.4748 | [0.4493, 0.5004] | 0.8018 | [0.7847, 0.8181] |
+
+Paired difference for the English gate minus serving rows on the same 1,312
+sentences (`results/ci/en_gate_vs_serving.json`): F0.5 -0.0090, 95% CI
+[-0.0184, 0.0005], bootstrap sign p = 0.0602; precision -0.0439, 95% CI
+[-0.0562, -0.0320], p = 0.0 (0 of 10,000 replicates favour the gate); recall
++0.0478, 95% CI [0.0390, 0.0571], p = 0.0. So the gate-to-serving F0.5 move is
+not distinguishable from zero at 5% on this slice, while serving trades lower
+precision for higher recall.
 
 ## Per-release rows and CI
 
 Rows in `results/grammar.json` are one measured artifact/slice protocol each
 (artifact sha256, bytes, slice, sentences, rounds, min_confidence, scorer,
-P/R/F0.5, timing/RSS). A row may carry an optional `ci` block
-(`f0.5_ci`, optional `precision_ci` / `recall_ci`, `replicates`, `seed`,
-optional `alpha` / `method`), filled by `bootstrap_ci.py` from the row's
-per-sentence counts; the schema is stated in the `notes` of
-`results/grammar.json` and the README. `check_grammar.py` compares a fresh row
-with the frozen row (protocol/artifact fields exactly, point estimates within
-`--tolerance`, and the `ci` block when the frozen row carries one). A pull
-request that changes or removes an existing frozen row must also add a
-`notes` entry naming that row, or `check_frozen_changes.py` in the tests
-workflow fails it. On a grammar model release or artifact change, record the
-re-measured row and CI block; `benchmark.yml` runs the German gate row and
-checks it this way.
+P/R/F0.5, timing/RSS). A row carries an optional `ci` block (`f0.5_ci`,
+optional `precision_ci` / `recall_ci`, `replicates`, `seed`, optional `alpha` /
+`method`), filled by `bootstrap_ci.py` from the row's per-sentence counts; all
+four frozen rows carry measured blocks (2027-01-02). The schema is stated in
+the `notes` of `results/grammar.json` and the README. `check_grammar.py`
+compares a fresh row with the frozen row (protocol/artifact fields exactly,
+point estimates within `--tolerance`, and the `ci` block when the frozen row
+carries one). A pull request that changes or removes an existing frozen row
+must also add a `notes` entry naming that row, or `check_frozen_changes.py` in
+the tests workflow fails it. On a grammar model release or artifact change,
+record the re-measured row and CI block; `benchmark.yml` runs the German gate
+row and checks it this way.
 
 ## Published reference rows (not on-device)
 

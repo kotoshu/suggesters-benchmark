@@ -9,7 +9,8 @@
   "en slices: official CoNLL-14 test set (conll14_sources.txt, 1,312 sentences) and official-2014.combined.m2, scored with the official M2 scorer (nusnlp/m2scorer, --max_unchanged_words 2). Neither file is redistributed here.",
   "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
   "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process.",
-  "Optional per-row CI block (#518): a row may carry \"ci\": {\"f0.5_ci\": [lo, hi], \"precision_ci\": [lo, hi], \"recall_ci\": [lo, hi], \"replicates\": 10000, \"seed\": 20260102, \"alpha\": 0.05, \"method\": \"paired sentence-level bootstrap, percentile interval\"}. f0.5_ci, replicates and seed are required in a ci block; precision_ci, recall_ci, alpha and method are optional. Bounds are 95% percentile intervals computed by bootstrap_ci.py over per-sentence counts of the row's decode (gold_score.py --counts for de; m2_type_attribution.py --counts for en). check_grammar.py compares a fresh row with the frozen row including the ci block when the frozen row carries one; check_frozen_changes.py requires a new notes entry naming a row whenever an existing row changes."
+  "Optional per-row CI block (#518): a row may carry \"ci\": {\"f0.5_ci\": [lo, hi], \"precision_ci\": [lo, hi], \"recall_ci\": [lo, hi], \"replicates\": 10000, \"seed\": 20260102, \"alpha\": 0.05, \"method\": \"paired sentence-level bootstrap, percentile interval\"}. f0.5_ci, replicates and seed are required in a ci block; precision_ci, recall_ci, alpha and method are optional. Bounds are 95% percentile intervals computed by bootstrap_ci.py over per-sentence counts of the row's decode (gold_score.py --counts for de; m2_type_attribution.py --counts for en). check_grammar.py compares a fresh row with the frozen row including the ci block when the frozen row carries one; check_frozen_changes.py requires a new notes entry naming a row whenever an existing row changes.",
+  "CI fill 2027-01-02: de_gate, de_serving, en_gate and en_serving ci blocks were computed with bootstrap_ci.py (10000 replicates, seed 20260102, alpha 0.05) from per-sentence counts of a fresh decode on HF Jobs cpu-performance (job k27-bench-eval518, ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9). The fresh rows reproduce the frozen artifact sha256 and point estimates to the digit; the 2026-12-31 timing/RSS fields are left unchanged. de_serving reuses de_gate's counts because the artifact, threshold and decode are identical. Per-row counts are in results/counts/; en_gate and en_serving per-error-type attribution files are in results/attribution/ (official m2scorer matching, --max_unchanged_words 2); the paired en gate-minus-serving difference is results/ci/en_gate_vs_serving.json. The de slice has no error-type labels, so no per-type attribution exists for de_gate or de_serving."
  ],
  "rows": {
   "en_gate": {
@@ -27,7 +28,25 @@
    "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
    "decode_seconds": 222.0,
    "ms_per_sentence": 169.2,
-   "peak_rss_mb": 3255.9
+   "peak_rss_mb": 3255.9,
+   "ci": {
+    "f0.5_ci": [
+     0.5899,
+     0.6264
+    ],
+    "precision_ci": [
+     0.6434,
+     0.6828
+    ],
+    "recall_ci": [
+     0.436,
+     0.4778
+    ],
+    "replicates": 10000,
+    "seed": 20260102,
+    "alpha": 0.05,
+    "method": "paired sentence-level bootstrap, percentile interval"
+   }
   },
   "en_serving": {
    "lang": "en",
@@ -44,7 +63,25 @@
    "scorer": "official M2 scorer (m2scorer.py, --max_unchanged_words 2)",
    "decode_seconds": 206.7,
    "ms_per_sentence": 157.6,
-   "peak_rss_mb": 3296.1
+   "peak_rss_mb": 3296.1,
+   "ci": {
+    "f0.5_ci": [
+     0.5975,
+     0.6366
+    ],
+    "precision_ci": [
+     0.6859,
+     0.7282
+    ],
+    "recall_ci": [
+     0.3885,
+     0.4293
+    ],
+    "replicates": 10000,
+    "seed": 20260102,
+    "alpha": 0.05,
+    "method": "paired sentence-level bootstrap, percentile interval"
+   }
   },
   "de_gate": {
    "lang": "de",
@@ -61,7 +98,25 @@
    "scorer": "strict span scorer (gold_score.py)",
    "decode_seconds": 92.6,
    "ms_per_sentence": 61.8,
-   "peak_rss_mb": 1150.9
+   "peak_rss_mb": 1150.9,
+   "ci": {
+    "f0.5_ci": [
+     0.7847,
+     0.8181
+    ],
+    "precision_ci": [
+     0.9554,
+     0.981
+    ],
+    "recall_ci": [
+     0.4493,
+     0.5004
+    ],
+    "replicates": 10000,
+    "seed": 20260102,
+    "alpha": 0.05,
+    "method": "paired sentence-level bootstrap, percentile interval"
+   }
   },
   "de_serving": {
    "lang": "de",
@@ -75,7 +130,25 @@
    "precision": 0.9686,
    "recall": 0.4748,
    "f0.5": 0.8018,
-   "scorer": "strict span scorer (gold_score.py)"
+   "scorer": "strict span scorer (gold_score.py)",
+   "ci": {
+    "f0.5_ci": [
+     0.7847,
+     0.8181
+    ],
+    "precision_ci": [
+     0.9554,
+     0.981
+    ],
+    "recall_ci": [
+     0.4493,
+     0.5004
+    ],
+    "replicates": 10000,
+    "seed": 20260102,
+    "alpha": 0.05,
+    "method": "paired sentence-level bootstrap, percentile interval"
+   }
   }
  }
 }

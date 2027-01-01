@@ -91,6 +91,7 @@ class CompareRowsTest(unittest.TestCase):
         self.assertEqual(check_grammar.compare_rows(fresh, frozen), [])
 
         missing = copy.deepcopy(DE_GATE)
+        missing.pop("ci", None)
         drift = check_grammar.compare_rows(missing, frozen)
         self.assertIn("ci: missing from fresh row", drift)
 
@@ -126,14 +127,18 @@ class CompareRowsTest(unittest.TestCase):
                                        ci_tolerance=0.05), [])
 
     def test_frozen_without_ci_accepts_valid_fresh_ci(self):
+        frozen = copy.deepcopy(DE_GATE)
+        frozen.pop("ci", None)
         fresh = copy.deepcopy(DE_GATE)
         fresh["ci"] = copy.deepcopy(CI_BLOCK)
-        self.assertEqual(check_grammar.compare_rows(fresh, DE_GATE), [])
+        self.assertEqual(check_grammar.compare_rows(fresh, frozen), [])
 
     def test_frozen_without_ci_rejects_malformed_fresh_ci(self):
+        frozen = copy.deepcopy(DE_GATE)
+        frozen.pop("ci", None)
         fresh = copy.deepcopy(DE_GATE)
         fresh["ci"] = {"f0.5_ci": [0.5, 0.4], "replicates": 1, "seed": 1}
-        drift = check_grammar.compare_rows(fresh, DE_GATE)
+        drift = check_grammar.compare_rows(fresh, frozen)
         self.assertTrue(any("lower bound" in d for d in drift), drift)
 
 

@@ -13,11 +13,11 @@ Measured row `de_serving` in [`results/grammar.json`](../results/grammar.json), 
 
 | metric | value | 95% CI |
 |---|---|---|
-| precision | 0.9686 | not yet computed |
-| recall | 0.4748 | not yet computed |
-| F0.5 | 0.8018 | not yet computed |
+| precision | 0.9686 | [0.9554, 0.9810] |
+| recall | 0.4748 | [0.4493, 0.5004] |
+| F0.5 | 0.8018 | [0.7847, 0.8181] |
 
-No `ci` block is recorded for this row yet; the interval fields show `not yet computed` until a decode run writes per-sentence counts and the bootstrap fills them (see the README section on CI rows).
+CI: 10,000 replicates; seed 20260102; alpha 0.05; paired sentence-level bootstrap, percentile interval (from `bootstrap_ci.py`).
 
 ## Per-error-type attribution
 
