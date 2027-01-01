@@ -56,10 +56,20 @@ jobs:
       - name: Run the German grammar row (gate)
         run: |
           python3 grammar_bench.py --lang de --rounds 4 --min-confidence 0.0 \
-            --compare results/grammar.json --compare-row de_gate --tolerance 0.005 \
-            --json grammar-de.json
+            --counts grammar-de-counts.json --json grammar-de.json
+      - name: Fill the row CI block and compare with the frozen row
+        run: |
+          python3 bootstrap_ci.py --counts-a grammar-de-counts.json \
+            --row-json grammar-de.json --row-out grammar-de-row.json \
+            --replicates 10000 --seed 20260102 --out grammar-de-ci.json
+          python3 check_grammar.py grammar-de-row.json \
+            --frozen results/grammar.json --row de_gate --tolerance 0.005
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: grammar-de-result
-          path: grammar-de.json
+          path: |
+            grammar-de.json
+            grammar-de-row.json
+            grammar-de-counts.json
+            grammar-de-ci.json

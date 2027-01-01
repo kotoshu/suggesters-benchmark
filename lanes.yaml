@@ -54,7 +54,26 @@ scoring:
 # path (grammar_decode.rb) and scores it with the protocol's scorer.
 # `gate` rows decode at MIN_CONFIDENCE 0.0; `serving` rows leave it unset
 # so the artifact's serving.json min_confidence applies.
+#
+# Per-release rows and CI (#518): each measured row lives in
+# results/grammar.json and may carry an optional `ci` block:
+#   "ci": {"f0.5_ci": [lo, hi], "precision_ci": [lo, hi],
+#          "recall_ci": [lo, hi], "replicates": 10000, "seed": 20260102,
+#          "alpha": 0.05,
+#          "method": "paired sentence-level bootstrap, percentile interval"}
+# f0.5_ci, replicates and seed are required; the other keys are optional.
+# Produce the block with bootstrap_ci.py (--counts-a ... --row-json ...
+# --row-out ...). check_grammar.py compares a fresh row with the frozen row,
+# including the ci block when the frozen row has one; check_frozen_changes.py
+# (tests workflow, pull requests) requires a new notes entry naming a row
+# whenever an existing row changes. The values below are the scoring
+# defaults; the schema is documented in results/grammar.json notes.
 grammar:
+  ci:
+    replicates: 10000
+    seed: 20260102
+    alpha: 0.05
+    method: paired sentence-level bootstrap, percentile interval
   protocols:
     en:
       repo: kotoshu/grammar-en

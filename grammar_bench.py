@@ -23,6 +23,12 @@ https://huggingface.co/kotoshu/grammar-<lang> into grammar_models/
 artifact's serving.json min_confidence applies: that is the calibrated
 serving row. --min-confidence 0.0 is the gate protocol.
 
+Per-release rows and CI (#518): --decoded-out saves the decoded sentences,
+--counts saves gold_score.py per-sentence counts (de), and --ci-json attaches
+the ci block from a bootstrap_ci.py result to the row JSON. --compare checks
+the fresh row against the frozen row with check_grammar.py (protocol fields,
+point estimates, and the ci block when the frozen row carries one).
+
 Exit status is 1 when --compare finds a row outside --tolerance.
 """
 import argparse
@@ -38,6 +44,9 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+import check_grammar
+from bootstrap_ci import ci_block_from_bootstrap
 
 HERE = Path(__file__).resolve().parent
 HF = "https://huggingface.co"
@@ -98,7 +107,7 @@ def read_sources(lang, args):
     return lines[: args.max] if args.max else lines
 
 
-def decode(model_dir, sources, rounds, min_confidence):
+def decode(model_dir, sources, rounds, min_confidence, decoded_out=""):
     with tempfile.TemporaryDirectory() as td:
         src = Path(td) / "sources.txt"
         out = Path(td) / "decoded.txt"
@@ -115,13 +124,15 @@ def decode(model_dir, sources, rounds, min_confidence):
         if proc.returncode != 0:
             raise SystemExit(f"decode failed ({proc.returncode}):\n{proc.stderr[-3000:]}")
         decoded = out.read_text(encoding="utf-8")
+    if decoded_out:
+        Path(decoded_out).write_text(decoded, encoding="utf-8")
     peak_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     # ru_maxrss is KiB on Linux and bytes on macOS
     peak_mb = peak_kb / (1024 * 1024) if sys.platform == "darwin" else peak_kb / 1024
     return decoded, elapsed, peak_mb
 
 
-def score_de(decoded, limit=0):
+def score_de(decoded, limit=0, counts_out=""):
     gold_lines = [l for l in open(DE_SLICE, encoding="utf-8") if l.strip()]
     if limit:
         gold_lines = gold_lines[:limit]
@@ -130,9 +141,10 @@ def score_de(decoded, limit=0):
         sys_out.write_text(decoded, encoding="utf-8")
         gold_tsv = Path(td) / "gold.tsv"
         gold_tsv.write_text("".join(gold_lines), encoding="utf-8")
-        proc = subprocess.run(
-            [sys.executable, str(HERE / "gold_score.py"), str(gold_tsv), str(sys_out)],
-            text=True, capture_output=True)
+        cmd = [sys.executable, str(HERE / "gold_score.py"), str(gold_tsv), str(sys_out)]
+        if counts_out:
+            cmd += ["--counts", str(counts_out)]
+        proc = subprocess.run(cmd, text=True, capture_output=True)
         if proc.returncode != 0:
             raise SystemExit(f"gold_score failed:\n{proc.stderr[-2000:]}")
         res = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -169,13 +181,7 @@ def score_en(decoded, args):
 
 
 def compare(result, frozen, tolerance):
-    drift = []
-    for key in ("precision", "recall", "f0.5"):
-        want = frozen[key]
-        got = result[key]
-        if abs(got - want) > tolerance:
-            drift.append(f"{key}: measured {got} vs frozen {want} (tolerance {tolerance})")
-    return drift
+    return check_grammar.compare_rows(result, frozen, tolerance=tolerance)
 
 
 def main():
@@ -190,6 +196,13 @@ def main():
     ap.add_argument("--m2scorer", default="")
     ap.add_argument("--max", type=int, default=0)
     ap.add_argument("--json", default="")
+    ap.add_argument("--decoded-out", default="",
+                    help="save the decoded sentences here (input for "
+                         "m2_type_attribution.py on en)")
+    ap.add_argument("--counts", default="",
+                    help="de: write per-sentence [tp, fp, fn] counts for bootstrap_ci.py")
+    ap.add_argument("--ci-json", default="",
+                    help="attach the ci block from this bootstrap_ci.py result JSON")
     ap.add_argument("--compare", default="",
                     help="frozen results JSON (results/grammar.json) to check against")
     ap.add_argument("--compare-row", default="",
@@ -197,6 +210,9 @@ def main():
     ap.add_argument("--tolerance", type=float, default=0.005)
     args = ap.parse_args()
 
+    if args.counts and args.lang != "de":
+        raise SystemExit("--counts is for --lang de (gold_score.py counts); for en "
+                         "use --decoded-out and run m2_type_attribution.py --counts")
     repo = args.model_repo or f"kotoshu/grammar-{args.lang}"
     if args.model_dir:
         model_dir = Path(args.model_dir)
@@ -205,8 +221,11 @@ def main():
         model_dir = fetch_model(repo, root / repo.split("/")[-1])
 
     sources = read_sources(args.lang, args)
-    decoded, elapsed, peak_mb = decode(model_dir, sources, args.rounds, args.min_confidence)
-    metrics = score_de(decoded, len(sources)) if args.lang == "de" else score_en(decoded, args)
+    decoded, elapsed, peak_mb = decode(
+        model_dir, sources, args.rounds, args.min_confidence,
+        decoded_out=args.decoded_out)
+    metrics = (score_de(decoded, len(sources), counts_out=args.counts)
+               if args.lang == "de" else score_en(decoded, args))
 
     if args.min_confidence == "serving":
         serving = json.loads((model_dir / "serving.json").read_text()) if (model_dir / "serving.json").exists() else {}
@@ -231,6 +250,16 @@ def main():
         "ms_per_sentence": round(1000 * elapsed / len(sources), 1),
         "peak_rss_mb": round(peak_mb, 1),
     }
+    if args.ci_json:
+        try:
+            boot = json.loads(Path(args.ci_json).read_text(encoding="utf-8"))
+            result["ci"] = ci_block_from_bootstrap(boot)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            raise SystemExit(f"--ci-json {args.ci_json}: not a bootstrap_ci.py result ({exc})")
+        ci_errors = check_grammar.validate_ci(result["ci"])
+        if ci_errors:
+            raise SystemExit(f"--ci-json {args.ci_json}: invalid ci block: "
+                             + "; ".join(ci_errors))
     print(json.dumps(result, indent=1))
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n")
