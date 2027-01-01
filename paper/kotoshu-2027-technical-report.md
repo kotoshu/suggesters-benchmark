@@ -2,7 +2,13 @@
 
 **Technical report draft — Kotoshu project, Ribose Inc.**
 
-*Target venue: BEA 2027 (system track) / arXiv. Draft prepared 2027-01-01.*
+*Target venue: BEA 2027 (system track) / arXiv. Draft prepared 2027-01-01,
+updated 2027-01-02.*
+
+**Venue status (2027-01-02).** No BEA 2027 call for papers has been
+published (BEA 2026's submission deadline was 5 March 2026; the venue page
+is <https://sig-edu.org/bea/current>). The paper has not been submitted:
+submission is an owner action and is gated on the call appearing.
 
 ---
 
@@ -18,20 +24,27 @@ the shipped artifact, decoded through the serving path, and scored with
 either the official M² scorer on CoNLL-2014 (English) or a strict span
 scorer on held-out corruption benchmarks (other languages). On CoNLL-2014
 the English model, `grammar-en` v0.6.0 (`deberta-v3-large`, 845 MB), reaches
-F0.5 0.6082 at the fixed gate (precision 0.6630, recall 0.4570) and 0.6172
-at the calibrated serving point (MIN_CONFIDENCE 0.8; precision 0.7069,
-recall 0.4093), 3.6 times the LanguageTool 6.6 free baseline (0.168) on the
-same test set. It remains 3.6 to 4.8 points below the 2019 GECToR baselines
-of the same sequence-tagging family and well below the majority-voting
-ensemble leaders on the public leaderboard (72.8). This report describes the
-system, the measurement protocol and its failure-mode guards, the
-progression that produced the current English model, the provenance chain
-that records every training source, and the boundary of the "sovereign
-state of the art" claim: single file, CPU only, no network, per-language
-ONNX. It also reports the negative results the same protocol produced —
-the real-word detection ladder, the FCE learner-corpus candidate, and the
-static-int8 quantization lane — and an on-device grammar-correction
-leaderboard that invites outside submissions.
+F0.5 0.6082 at the fixed gate (precision 0.6630, recall 0.4570; 95% CI
+0.5899–0.6264) and 0.6172 at the calibrated serving point (MIN_CONFIDENCE
+0.8; precision 0.7069, recall 0.4093; 95% CI 0.5975–0.6366), 3.6 times the
+LanguageTool 6.6 free baseline (0.168) on the same test set. It remains 3.6
+to 4.8 points below the 2019 GECToR baselines of the same sequence-tagging
+family — a gap several times the confidence-interval half-width — and well
+below the majority-voting ensemble leaders on the public leaderboard
+(72.8). The report also gives the official M² error-type breakdown for
+English (word choice and confusion is the largest miss bucket, 20.3% of
+gate misses) and per-sentence latency distributions (p50 148.3 ms, p95
+354.1 ms at the gate). This report describes the system, the measurement
+protocol and its failure-mode guards, the progression that produced the
+current English model, the provenance chain that records every training
+source, and the boundary of the "sovereign state of the art" claim: single
+file, CPU only, no network, per-language ONNX. It also reports the negative
+results the same protocol produced — the real-word detection ladder, the
+FCE learner-corpus candidate, and the dynamic/static-int8 quantization
+lanes — and an on-device grammar-correction leaderboard with confidence
+intervals, error types, known-failures cards and a submission route for
+outside systems. The BEA 2027 call for papers was not published as of
+2027-01-02; the paper is not submitted.
 
 ## 1. Introduction
 
@@ -180,10 +193,69 @@ published.
 ### 3.5 Latency and memory
 
 Latency and peak memory are measured in the same decode run: decode wall
-time over the whole slice per sentence (including model load) and the
-decoder process's maximum resident set on the x86-64 CPU runner (HF Jobs
-`cpu-performance`, `ruby:3.4`, kotoshu 1.0.24 x86_64-linux, onnxruntime
-0.11.9).
+time over the whole slice per sentence (including model load), the
+per-sentence decode wall time distribution (p50/p95, excluding model load,
+recorded by `grammar_decode.rb` via `TIMINGS_OUT` and summarised by
+`grammar_bench.py`), and the decoder process's maximum resident set on the
+x86-64 CPU runner (HF Jobs `cpu-performance`, `ruby:3.4`, kotoshu 1.0.24
+x86_64-linux, onnxruntime 0.11.9). The 2027-01-02 re-decode of the frozen
+artifacts reproduced the frozen point estimates within tolerance and gave:
+
+| row | ms/sentence incl load | p50 | p95 | peak RSS |
+|---|---:|---:|---:|---:|
+| `grammar-en` gate | 171.5 | 148.3 | 354.1 | 3261.9 MB |
+| `grammar-en` serving | 157.8 | 142.9 | 314.3 | 3261.8 MB |
+| `grammar-de` | 62.8 | 54.0 | 122.9 | 1159.9 MB |
+
+The per-sentence distribution is right-skewed (long sentences dominate the
+tail); the mean including model load is the headline `ms/sentence`, and p50
+is the typical single-sentence cost. The frozen rows carry the p50/p95
+values as `ms_per_sentence_p50` / `ms_per_sentence_p95`.
+
+### 3.6 Confidence intervals and paired comparisons
+
+Every measured row carries a 95% percentile confidence interval from a
+paired sentence-level bootstrap (`bootstrap_ci.py`, 10,000 resamples, seed
+20260102, alpha 0.05) over per-sentence (tp, fp, fn) counts; the counts are
+committed in `results/counts/` and the `ci` blocks in
+`results/grammar.json`. German counts come from the strict span scorer
+(`gold_score.py --counts`). For English, `m2_type_attribution.py --m2scorer`
+imports the official M² scorer's `levenshtein.py`, mirrors its edit graph,
+annotator selection and edit matching, and records the per-sentence
+increments of that pass; its corpus P/R/F0.5 reproduce the official scorer
+to four decimals (gate 0.6630 / 0.4570 / 0.6082; serving 0.7069 / 0.4093 /
+0.6172). The official M² scorer prints corpus totals only, and its annotator
+choice is cumulative, so the increments are the scorer's sequential
+decomposition; the interval should be read with that caveat.
+
+| row | precision [95% CI] | recall [95% CI] | F0.5 [95% CI] |
+|---|---|---|---|
+| `grammar-en` gate | 0.6630 [0.6434, 0.6828] | 0.4570 [0.4360, 0.4778] | 0.6082 [0.5899, 0.6264] |
+| `grammar-en` serving | 0.7069 [0.6859, 0.7282] | 0.4093 [0.3885, 0.4293] | 0.6172 [0.5975, 0.6366] |
+| `grammar-de` | 0.9686 [0.9554, 0.9810] | 0.4748 [0.4493, 0.5004] | 0.8018 [0.7847, 0.8181] |
+
+Paired bootstrap on the same 1,312 sentences (gate − serving;
+`results/ci/en_gate_vs_serving.json`): F0.5 −0.0090 [−0.0184, 0.0005],
+p = 0.060; precision −0.0439 [−0.0562, −0.0320], p < 0.001; recall +0.0478
+[0.0390, 0.0571], p < 0.001. The 0.8 floor moves the operating point toward
+precision and lowers recall across the board; the F0.5 difference between
+the two rows is not resolved at 95% and is reported as an operating-point
+change, not a proven F0.5 gain. The half-width of the English F0.5 interval
+is about two points, so statements about differences smaller than that are
+not supported.
+
+### 3.7 M² error-type attribution
+
+`m2_type_attribution.py` scores the decoded output with the M² scorer's own
+edit extraction while keeping each gold edit's CoNLL-14 error type, so
+matched and missed edits can be tallied per category (27 types; full tables
+in `cards/en_gate.md`, `cards/en_serving.md` and
+`results/attribution/en_gate.json`, `results/attribution/en_serving.json`,
+summarised in §4.4 and `LEADERBOARD.md`). The attribution's corpus totals
+reproduce the official scorer exactly; unmatched system edits with no gold
+span are reported as untagged false positives. The German slice carries no
+M² error-type labels and all its 1,430 gold edits are single-token
+substitutions, so no type table exists for German.
 
 ## 4. English grammar: the ladder and the current result
 
@@ -196,12 +268,14 @@ Adoption requires a gain over the incumbent on the fixed gate.
 |---|---|---:|---:|
 | v0.4.0-deberta-real | deberta-v3, 2,354,934 rows (cLang-8) | 0.5808 | 0.5866 |
 | v0.5.0-deberta-real-mix | deberta-v3, 2,754,934 rows (cLang-8 + 400k MEGA slice) | 0.5835 | 0.5884 at mc 0.3 |
-| v0.6.0-deberta-large-merged — **current** | deberta-v3-large, 2,795,005 rows (real-mix + 34,067 W&I+LOCNESS + 6,004 strict real-error mined) | **0.6082** (P 0.6630, R 0.4570) | **0.6172** at mc 0.8 (P 0.7069, R 0.4093) |
+| v0.6.0-deberta-large-merged — **current** | deberta-v3-large, 2,795,005 rows (real-mix + 34,067 W&I+LOCNESS + 6,004 strict real-error mined) | **0.6082** (P 0.6630, R 0.4570; 95% CI 0.5899–0.6264) | **0.6172** at mc 0.8 (P 0.7069, R 0.4093; 95% CI 0.5975–0.6366) |
 | deberta-en-fce-mix candidate | v0.6.0 corpus + 28,196 FCE v2.1 learner rows (2,823,201) | 0.6096 (P 0.6641, R 0.4590) | 0.6161 at mc 0.9 — **not adopted** |
 
 The calibrated sweep for v0.6.0 at MIN_CONFIDENCE 0.0–0.9 is 0.6082,
 0.6091, 0.6091, 0.6095, 0.6105, 0.6126, 0.6147, 0.6167, 0.6172, 0.6144:
-the argmax is interior at 0.8, which is shipped in `serving.json`.
+the argmax is interior at 0.8, which is shipped in `serving.json`. The
+interval on the current rung is in §3.6; the earlier rungs were measured
+before the bootstrap was in place and carry no interval.
 
 The candidate line was built to test learner-corpus recall (FCE v2.1,
 BEA-2019; train split of 28,350 sentences converted to 28,196 GECToR rows
@@ -219,16 +293,18 @@ corpus was not built because its licence requires a signed NUS form.
 | zero-shot prompt LLM | 67.05–67.08 | API LLM (BEA 2026; EMNLP 2026 Findings) |
 | GECToR | 65.3–66.5 | sequence tagger, large encoder (Omelianchuk et al., 2019) |
 | convolutional seq2seq | 54.79 | (Chollampatt and Ng, 2018) |
-| **kotoshu `grammar-en` v0.6.0** | **0.6082 gate / 0.6172 serving** | single-file CPU ONNX (this report) |
+| **kotoshu `grammar-en` v0.6.0** | **0.6082 gate / 0.6172 serving** (95% CI 0.5899–0.6264 / 0.5975–0.6366) | single-file CPU ONNX (this report) |
 | LanguageTool 6.6 free | 0.168 | rule-based server, same set |
 
 The English model sits above the 2018 leaderboard entry and about 3.6 to
 4.8 points below the 2019 GECToR baselines of the same architecture family.
-The leaders are ensembles and combined systems built on large pretrained
-models; Kotoshu constrains every model to a single ONNX file that runs on a
-CPU without a Python runtime. The constraint explains neither the whole gap
-nor any part of it by itself, and the gap to the same-architecture baselines
-is the project's own to close.
+That gap is several times the 95% confidence-interval half-width (about
+1.8–2.0 points), so it is not a sampling artifact. The leaders are ensembles
+and combined systems built on large pretrained models; Kotoshu constrains
+every model to a single ONNX file that runs on a CPU without a Python
+runtime. The constraint explains neither the whole gap nor any part of it by
+itself, and the gap to the same-architecture baselines is the project's own
+to close.
 
 ### 4.3 The boundary of the claim
 
@@ -236,7 +312,43 @@ The "sovereign state of the art" claim is bounded: one single-file ONNX
 tagger per language, CPU-only, no network on the check path, no Python
 runtime. Within the on-device class it is the only published row measured
 with the official scorer from the shipped artifact on a pinned protocol; it
-is not claimed to be the state of the art overall.
+is not claimed to be the state of the art overall. The uncertainty bounds
+the claim further: with a 95% interval of about ±1.9 points on CoNLL-14
+F0.5, the gate–serving difference (−0.9 points, p = 0.060) is not resolved,
+and a system measured on a different suite is not comparable until it is run
+through this harness.
+
+### 4.4 Where the errors are (official M² types)
+
+Per-error-type attribution on the exact decoded outputs (`m2_type_attribution.py`;
+full 27-type tables and JSON in `kotoshu/suggesters-benchmark`
+`cards/en_gate.md`, `cards/en_serving.md` and `results/attribution/`):
+
+| error type | gold (gate) | recall (gate) | miss share (gate) | recall (serving) | miss share (serving) |
+|---|---:|---:|---:|---:|---:|
+| ArtOrDet | 399 | 0.659 | 9.0% | 0.612 | 9.3% |
+| Mec | 384 | 0.562 | 11.1% | 0.509 | 11.6% |
+| Wci | 364 | 0.157 | 20.3% | 0.127 | 19.2% |
+| Prep | 321 | 0.642 | 7.6% | 0.579 | 8.1% |
+| Nn | 225 | 0.524 | 7.1% | 0.486 | 7.0% |
+| Rloc- | 143 | 0.322 | 6.4% | 0.280 | 5.9% |
+| Vt | 131 | 0.443 | 4.8% | 0.341 | 5.4% |
+| SVA | 124 | 0.597 | 3.3% | 0.570 | 3.2% |
+| Vform | 117 | 0.402 | 4.6% | 0.345 | 4.7% |
+| Pref | 100 | 0.360 | 4.2% | 0.297 | 4.4% |
+| Wform | 82 | 0.402 | 3.2% | 0.372 | 3.4% |
+| Trans | 77 | 0.286 | 3.6% | 0.228 | 3.8% |
+| other 15 types | 314 | 0.303 | 14.5% | 0.267 | 13.8% |
+| **total** | **2,781** | **0.457** | | **0.409** | |
+
+Word choice and confusion (`Wci`) is the largest miss bucket — 20.3% of
+missed gold edits at the gate with recall 0.157 — followed by mechanics
+(`Mec`, 11.1%) and articles/determiners (`ArtOrDet`, 9.0%). Recall is
+highest on `Pform` (0.731), `ArtOrDet` (0.659) and `Prep` (0.642). The
+stricter 0.8 serving floor lowers recall in every large category while
+lifting precision. The gold-edit total differs slightly between rows (2,781
+vs 2,717) because the official scorer selects an annotator per sentence
+against the cumulative score.
 
 ## 5. Multilingual shelf, real errors and real-word detection
 
@@ -265,7 +377,10 @@ constructed benchmarks and are not comparable to a public leaderboard.
 | el | `deberta-el` | 0.5477 | 0.0 | 0.6471 | 0.9349 / 0.2900 |
 
 The Urdu model (`grammar-ur`) is not publicly distributed and ships in a
-private repository behind its licence boundary.
+private repository behind its licence boundary. The German row on the
+leaderboard carries a 95% confidence interval on F0.5 of [0.7847, 0.8181]
+(§3.6); it has no M² error-type breakdown because the strict span slice
+carries no M² labels.
 
 ### 5.2 The real-error board
 
@@ -364,8 +479,24 @@ This report records that classification; it is not legal advice.
 - Public real-learner measurements exist only for the CJK line and
   Ukrainian; the other languages' scores are on project-constructed
   benchmarks and are not comparable to public leaderboards.
-- The German slice carries one edit per sentence; multi-edit behaviour is
-  measured only on the official English set.
+- The German slice carries one edit per sentence and all 1,430 gold edits are
+  single-token substitutions; multi-edit behaviour is measured only on the
+  official English set, and the slice has no M² error-type labels.
+- The confidence intervals on the English rows decompose the official M²
+  scorer's sequential pass into per-sentence increments; the annotator
+  choice is cumulative in the scorer, so the intervals are an approximation
+  and the German interval covers only the strict span scorer.
+- No outside row has been submitted to the on-device leaderboard as of
+  2027-01-02; the invitation and harness commands are published, and the
+  on-device systems reported on other suites (Mindscend MindType-style
+  taggers, small local LLMs) are not comparable until they run this
+  protocol.
+- No licence-clean English learner slice is published yet; CoNLL-14 test
+  data is not redistributed and a permissive learner slice needs a licence
+  audit before it can join the leaderboard.
+- The BEA 2027 call for papers had not been published as of 2027-01-02
+  (BEA 2026's deadline was 5 March 2026); the submission is an owner action
+  and has not been made.
 - A live `helm install` against a Kubernetes cluster was not part of the
   air-gapped verification; the chart is linted and rendered in CI.
 
@@ -376,7 +507,14 @@ This report records that classification; it is not legal advice.
 - Server: <https://github.com/kotoshu/kotoshu-server>
 - Language server: <https://github.com/kotoshu/kotoshu-lsp>
 - Benchmark, harness, frozen results and the on-device leaderboard:
-  <https://github.com/kotoshu/suggesters-benchmark>
+  <https://github.com/kotoshu/suggesters-benchmark> (`LEADERBOARD.md`,
+  `results/grammar.json`, `results/counts/`, `results/attribution/`,
+  `results/ci/`, `cards/`, `submissions/` for outside rows)
+- Submission route: `submissions/README.md` (commands, template, review
+  checklist); the harness commands and the boundary of comparable claims
+  are in `LEADERBOARD.md`.
+- Venue status: BEA 2027 call for papers not published as of 2027-01-02;
+  submission not made (owner action).
 - Source registry and provenance: <https://github.com/kotoshu/sources>,
   ML BOM at <https://github.com/kotoshu/kotoshu/tree/main/sbom>
 

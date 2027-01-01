@@ -14,6 +14,9 @@
 # and GectorDecoder (iterative GECToR-style decoding). MIN_CONFIDENCE is
 # the label confidence floor; when it is unset the artifact's serving.json
 # min_confidence applies. ROUNDS defaults to 4.
+#
+# TIMINGS_OUT, when set, receives one decode wall time in milliseconds
+# per sentence (excluding model load), in input order.
 
 model_dir, input, output = ARGV
 abort "usage: grammar_decode.rb MODEL_DIR IN.txt OUT.txt" unless model_dir && input && output
@@ -28,10 +31,16 @@ decoder = Kotoshu::Grammar::GectorDecoder.new(
   tagger: tagger, rounds: rounds, min_confidence: min_confidence
 )
 
+timings = ENV["TIMINGS_OUT"] ? File.open(ENV["TIMINGS_OUT"], "w") : nil
 File.open(output, "w") do |out|
   File.foreach(input) do |line|
-    out.puts decoder.correct(line.chomp.split)[:corrected].join(" ")
+    t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    corrected = decoder.correct(line.chomp.split)[:corrected].join(" ")
+    ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000.0
+    timings&.puts(ms.round(2))
+    out.puts corrected
   end
 end
+timings&.close
 
 warn "decoded #{File.readlines(input).length} sentences -> #{output}"

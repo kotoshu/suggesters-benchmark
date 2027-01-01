@@ -1,0 +1,40 @@
+{
+ "system": "your-system-name",
+ "version": "v0.0.0",
+ "lang": "de",
+ "benchmark": "data/grammar/de.heldout.tsv (1,500 pairs)",
+ "license": "SPDX-identifier",
+ "artifact_url": "https://example.org/your-artifact.onnx",
+ "runner": "HF Jobs cpu-performance (x86-64), ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9",
+ "row": {
+  "lang": "de",
+  "model_repo": "your-org/your-model",
+  "artifact_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "artifact_bytes": 0,
+  "slice": "data/grammar/de.heldout.tsv",
+  "sentences": 1500,
+  "rounds": 4,
+  "min_confidence": 0.0,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f0.5": 0.0,
+  "scorer": "strict span scorer (gold_score.py)",
+  "decode_seconds": 0.0,
+  "ms_per_sentence": 0.0,
+  "ms_per_sentence_p50": 0.0,
+  "ms_per_sentence_p95": 0.0,
+  "peak_rss_mb": 0.0,
+  "ci": {
+   "f0.5_ci": [0.0, 0.0],
+   "precision_ci": [0.0, 0.0],
+   "recall_ci": [0.0, 0.0],
+   "replicates": 10000,
+   "seed": 20260102,
+   "alpha": 0.05,
+   "method": "paired sentence-level bootstrap, percentile interval"
+  }
+ },
+ "error_types": null,
+ "min_confidence_selection": "gate row: fixed at 0.0",
+ "notes": ""
+}

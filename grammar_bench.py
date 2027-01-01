@@ -107,12 +107,23 @@ def read_sources(lang, args):
     return lines[: args.max] if args.max else lines
 
 
+def percentile(sorted_values, q):
+    """Linear-interpolated percentile, q in [0, 1] (same rule as bootstrap_ci)."""
+    if not sorted_values:
+        return 0.0
+    pos = q * (len(sorted_values) - 1)
+    lo = int(pos // 1)
+    hi = min(lo + 1, len(sorted_values) - 1)
+    return sorted_values[lo] + (sorted_values[hi] - sorted_values[lo]) * (pos - lo)
+
+
 def decode(model_dir, sources, rounds, min_confidence, decoded_out=""):
     with tempfile.TemporaryDirectory() as td:
         src = Path(td) / "sources.txt"
         out = Path(td) / "decoded.txt"
+        timings_path = Path(td) / "timings.txt"
         src.write_text("\n".join(sources) + "\n", encoding="utf-8")
-        env = dict(os.environ, ROUNDS=str(rounds))
+        env = dict(os.environ, ROUNDS=str(rounds), TIMINGS_OUT=str(timings_path))
         env.pop("MIN_CONFIDENCE", None)
         if min_confidence != "serving":
             env["MIN_CONFIDENCE"] = str(min_confidence)
@@ -124,12 +135,14 @@ def decode(model_dir, sources, rounds, min_confidence, decoded_out=""):
         if proc.returncode != 0:
             raise SystemExit(f"decode failed ({proc.returncode}):\n{proc.stderr[-3000:]}")
         decoded = out.read_text(encoding="utf-8")
+        timings = ([float(x) for x in timings_path.read_text().split()]
+                   if timings_path.exists() else [])
     if decoded_out:
         Path(decoded_out).write_text(decoded, encoding="utf-8")
     peak_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     # ru_maxrss is KiB on Linux and bytes on macOS
     peak_mb = peak_kb / (1024 * 1024) if sys.platform == "darwin" else peak_kb / 1024
-    return decoded, elapsed, peak_mb
+    return decoded, elapsed, peak_mb, timings
 
 
 def score_de(decoded, limit=0, counts_out=""):
@@ -221,7 +234,7 @@ def main():
         model_dir = fetch_model(repo, root / repo.split("/")[-1])
 
     sources = read_sources(args.lang, args)
-    decoded, elapsed, peak_mb = decode(
+    decoded, elapsed, peak_mb, timings = decode(
         model_dir, sources, args.rounds, args.min_confidence,
         decoded_out=args.decoded_out)
     metrics = (score_de(decoded, len(sources), counts_out=args.counts)
@@ -248,6 +261,10 @@ def main():
         "scorer": metrics["scorer"],
         "decode_seconds": round(elapsed, 1),
         "ms_per_sentence": round(1000 * elapsed / len(sources), 1),
+        "ms_per_sentence_p50": (round(percentile(sorted(timings), 0.5), 1)
+                                if timings else None),
+        "ms_per_sentence_p95": (round(percentile(sorted(timings), 0.95), 1)
+                                if timings else None),
         "peak_rss_mb": round(peak_mb, 1),
     }
     if args.ci_json:

@@ -155,16 +155,16 @@ onnxruntime 0.11.9). Frozen numbers in `results/grammar.json`;
 
 **English — official CoNLL-14, official M² scorer, 1,312 sentences, 4 rounds**
 
-| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence incl load (p50 / p95) | peak RSS | artifact sha256 |
 |---|---|---|---|---|---|---|---|
-| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 | 3255.9 MB | `45c1b050…149c701` |
-| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 | 0.4093 | **0.6172** | 157.6 | 3296.1 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (gate) | 0.0 | 0.6630 | 0.4570 | **0.6082** | 169.2 (148.3 / 354.1) | 3255.9 MB | `45c1b050…149c701` |
+| `kotoshu/grammar-en` (serving, 844,761,900 bytes) | 0.8 | 0.7069 | 0.4093 | **0.6172** | 157.6 (142.9 / 314.3) | 3296.1 MB | `45c1b050…149c701` |
 
 **German — strict span scorer, `data/grammar/de.heldout.tsv`, 1,500 pairs, 4 rounds**
 
-| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence | peak RSS | artifact sha256 |
+| model | MIN_CONFIDENCE | P | R | F0.5 | ms/sentence incl load (p50 / p95) | peak RSS | artifact sha256 |
 |---|---|---|---|---|---|---|---|
-| `kotoshu/grammar-de` (gate = serving, 281,995,931 bytes) | 0.0 | 0.9686 | 0.4748 | **0.8018** | 61.8 | 1150.9 MB | `8427c45f…04699b` |
+| `kotoshu/grammar-de` (gate = serving, 281,995,931 bytes) | 0.0 | 0.9686 | 0.4748 | **0.8018** | 61.8 (54.0 / 122.9) | 1150.9 MB | `8427c45f…04699b` |
 
 The same numbers are stated on the grammar models page
 (`kotoshu.github.io/grammars`). `kotoshu/grammar-de` ships
@@ -172,7 +172,12 @@ The same numbers are stated on the grammar models page
 coincide; the slice carries one edit per sentence, so the 4-round decode
 equals the 1-round decode the page states. Every run prints the artifact
 SHA-256 it measured, so a different artifact can never be mistaken for the
-pinned one.
+pinned one. `p50 / p95` are per-sentence decode wall times in milliseconds,
+excluding model load, recorded by `grammar_decode.rb` (`TIMINGS_OUT`) and
+summarised by `grammar_bench.py` as `ms_per_sentence_p50` /
+`ms_per_sentence_p95`; they come from the 2027-01-02 re-decode on the same
+runner (whose point estimates reproduced the frozen rows), and the
+distribution is right-skewed (long sentences dominate the tail).
 
 Known-failures cards for each measured row: [en_gate](cards/en_gate.md),
 [en_serving](cards/en_serving.md), [de_gate](cards/de_gate.md),
@@ -371,16 +376,21 @@ command on every push and pull request, plus the frozen-row check on pull
 requests).
 
 [LEADERBOARD.md](LEADERBOARD.md) carries the on-device grammar-correction
-leaderboard built on this lane: the measured rows above, the published
-reference rows (attributed, not on-device), the boundary of the claim, and
-how to submit a row.
+leaderboard built on this lane: the measured rows with 95% confidence
+intervals, per-sentence latency distributions (p50/p95) and peak RSS, the
+M² error-type tables, the published reference rows (attributed, not
+on-device), the boundary of the claim, the invitation to on-device systems
+reported on other suites, and the submission route
+([submissions/](submissions/), template and review checklist).
 
 [paper/kotoshu-2027-technical-report.md](paper/kotoshu-2027-technical-report.md)
 is the system and methodology technical report: the serving-path
-measurement law, the English ladder and the published comparison, the
+measurement law, confidence intervals and M² error-type attribution,
+latency distributions, the English ladder and the published comparison, the
 multilingual calibration sweep, the negative results (real-word ladder,
 FCE candidate, quantization), provenance, and the boundary of the
-on-device claim.
+on-device claim. The BEA 2027 call for papers was not published as of
+2027-01-02; the paper is not submitted.
 
 ## License
 
