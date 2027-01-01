@@ -10,7 +10,8 @@
   "de slice: data/grammar/de.heldout.tsv (1,500 held-out corruption pairs, sha256 fc969cfa7cfcaab35cbf122a2a09017586c3fe05939db5395e0067ba03138b17), scored with the strict span scorer (gold_score.py).",
   "decode_seconds / ms_per_sentence include model load; peak_rss_mb is the maximum resident set of the decoder process.",
   "Optional per-row CI block (#518): a row may carry \"ci\": {\"f0.5_ci\": [lo, hi], \"precision_ci\": [lo, hi], \"recall_ci\": [lo, hi], \"replicates\": 10000, \"seed\": 20260102, \"alpha\": 0.05, \"method\": \"paired sentence-level bootstrap, percentile interval\"}. f0.5_ci, replicates and seed are required in a ci block; precision_ci, recall_ci, alpha and method are optional. Bounds are 95% percentile intervals computed by bootstrap_ci.py over per-sentence counts of the row's decode (gold_score.py --counts for de; m2_type_attribution.py --counts for en). check_grammar.py compares a fresh row with the frozen row including the ci block when the frozen row carries one; check_frozen_changes.py requires a new notes entry naming a row whenever an existing row changes.",
-  "CI fill 2027-01-02: de_gate, de_serving, en_gate and en_serving ci blocks were computed with bootstrap_ci.py (10000 replicates, seed 20260102, alpha 0.05) from per-sentence counts of a fresh decode on HF Jobs cpu-performance (job k27-bench-eval518, ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9). The fresh rows reproduce the frozen artifact sha256 and point estimates to the digit; the 2026-12-31 timing/RSS fields are left unchanged. de_serving reuses de_gate's counts because the artifact, threshold and decode are identical. Per-row counts are in results/counts/; en_gate and en_serving per-error-type attribution files are in results/attribution/ (official m2scorer matching, --max_unchanged_words 2); the paired en gate-minus-serving difference is results/ci/en_gate_vs_serving.json. The de slice has no error-type labels, so no per-type attribution exists for de_gate or de_serving."
+  "CI fill 2027-01-02: de_gate, de_serving, en_gate and en_serving ci blocks were computed with bootstrap_ci.py (10000 replicates, seed 20260102, alpha 0.05) from per-sentence counts of a fresh decode on HF Jobs cpu-performance (job k27-bench-eval518, ruby:3.4, kotoshu 1.0.24, onnxruntime 0.11.9). The fresh rows reproduce the frozen artifact sha256 and point estimates to the digit; the 2026-12-31 timing/RSS fields are left unchanged. de_serving reuses de_gate's counts because the artifact, threshold and decode are identical. Per-row counts are in results/counts/; en_gate and en_serving per-error-type attribution files are in results/attribution/ (official m2scorer matching, --max_unchanged_words 2); the paired en gate-minus-serving difference is results/ci/en_gate_vs_serving.json. The de slice has no error-type labels, so no per-type attribution exists for de_gate or de_serving.",
+  "latency distribution 2027-01-02: en_gate, en_serving, de_gate and de_serving rows gain ms_per_sentence_p50 / ms_per_sentence_p95 (per-sentence decode wall time in milliseconds, excluding model load, from grammar_decode.rb TIMINGS_OUT via grammar_bench.py) measured on a re-decode of the frozen artifacts on the same runner. en_gate 148.3 / 354.1 ms, en_serving 142.9 / 314.3 ms, de_gate 54.0 / 122.9 ms (de_serving identical to de_gate); the 2026-12-31 timing/RSS fields are left unchanged and the point estimates reproduced the frozen rows within tolerance."
  ],
  "rows": {
   "en_gate": {
@@ -46,7 +47,9 @@
     "seed": 20260102,
     "alpha": 0.05,
     "method": "paired sentence-level bootstrap, percentile interval"
-   }
+   },
+   "ms_per_sentence_p50": 148.3,
+   "ms_per_sentence_p95": 354.1
   },
   "en_serving": {
    "lang": "en",
@@ -81,7 +84,9 @@
     "seed": 20260102,
     "alpha": 0.05,
     "method": "paired sentence-level bootstrap, percentile interval"
-   }
+   },
+   "ms_per_sentence_p50": 142.9,
+   "ms_per_sentence_p95": 314.3
   },
   "de_gate": {
    "lang": "de",
@@ -116,7 +121,9 @@
     "seed": 20260102,
     "alpha": 0.05,
     "method": "paired sentence-level bootstrap, percentile interval"
-   }
+   },
+   "ms_per_sentence_p50": 54.0,
+   "ms_per_sentence_p95": 122.9
   },
   "de_serving": {
    "lang": "de",
@@ -148,7 +155,9 @@
     "seed": 20260102,
     "alpha": 0.05,
     "method": "paired sentence-level bootstrap, percentile interval"
-   }
+   },
+   "ms_per_sentence_p50": 54.0,
+   "ms_per_sentence_p95": 122.9
   }
  }
 }
